@@ -1,0 +1,2266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smart Classroom Blackboard — Интерактивная умная доска</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --board-bg: #26292e;
+      --board-right: #22252a;
+      --bezel: #121417;
+      --divider: #15171b;
+      --glass-white: rgba(248, 250, 252, 0.96);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --accent-blue: #3b82f6;
+      --accent-red: #ef4444;
+      --accent-green: #22c55e;
+      --accent-yellow: #eab308;
+      --text-light: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bezel);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-light);
+    }
+
+    /* Main Smart Board Frame */
+    #classroom-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: row;
+      background: var(--bezel);
+      padding: 6px;
+      gap: 4px;
+    }
+
+    /* Left Panel: Interactive Smart Screen (~63%) */
+    #left-screen {
+      position: relative;
+      flex: 1.65;
+      height: 100%;
+      background: radial-gradient(circle at 50% 45%, #2c3036 0%, #23262b 100%);
+      border-radius: 10px 4px 4px 10px;
+      overflow: hidden;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Right Panel: Matte Chalk/Stylus Wing (~37%) */
+    #right-screen {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      background: radial-gradient(circle at 50% 50%, #25282d 0%, #1e2025 100%);
+      border-radius: 4px 10px 10px 4px;
+      overflow: hidden;
+      box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.4);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Subtle corner alignment brackets like real Chinese smart blackboards */
+    .corner-mark {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: rgba(255, 255, 255, 0.14);
+      border-style: solid;
+      pointer-events: none;
+    }
+    .cm-tl { top: 10px; left: 10px; border-width: 1.5px 0 0 1.5px; }
+    .cm-tr { top: 10px; right: 10px; border-width: 1.5px 1.5px 0 0; }
+    .cm-bl { bottom: 10px; left: 10px; border-width: 0 0 1.5px 1.5px; }
+    .cm-br { bottom: 10px; right: 10px; border-width: 0 1.5px 1.5px 0; }
+
+    /* Top Status Header inside Left Screen */
+    .top-header {
+      position: absolute;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .mode-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      background: rgba(18, 20, 24, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(8px);
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .mode-pill:hover {
+      background: rgba(30, 34, 42, 0.85);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #fff;
+    }
+
+    .mode-pill.active {
+      border-color: rgba(59, 130, 246, 0.55);
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+    }
+
+    .mode-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 6px #22c55e;
+    }
+
+    .demo-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .demo-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .demo-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    .demo-btn.primary {
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      border-color: rgba(147, 197, 253, 0.5);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+    }
+
+    .demo-btn.primary:hover {
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    }
+
+    .demo-btn.running {
+      background: linear-gradient(135deg, #dc2626, #ef4444);
+      border-color: rgba(252, 165, 165, 0.5);
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
+    }
+
+    /* Right-Edge Vertical Dock on Left Screen (just like in video) */
+    #vertical-dock {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 6px 5px;
+      background: rgba(18, 20, 25, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      z-index: 20;
+    }
+
+    .vdock-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .vdock-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    .vdock-btn.active {
+      background: var(--accent-blue);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.5);
+    }
+
+    .vdock-sep {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+      margin: 2px 4px;
+    }
+
+    /* Bottom Floating White Pill Toolbar (Matching video) */
+    #bottom-toolbar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+      background: var(--glass-white);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.4);
+      z-index: 25;
+      max-width: 94%;
+      overflow-x: auto;
+    }
+
+    .tb-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 44px;
+      height: 40px;
+      padding: 4px 8px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: #334155;
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .tb-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke-width: 2;
+    }
+
+    .tb-btn:hover {
+      background: rgba(15, 23, 42, 0.08);
+      color: #0f172a;
+    }
+
+    .tb-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+    }
+
+    .tb-divider {
+      width: 1px;
+      height: 24px;
+      background: #cbd5e1;
+      margin: 0 3px;
+      flex-shrink: 0;
+    }
+
+    .color-dot-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid #cbd5e1;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .color-dot-btn.active {
+      transform: scale(1.2);
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #2563eb;
+    }
+
+    /* Floating Circular Radial Quick-Wheel (White disk in video) */
+    #radial-wheel {
+      position: absolute;
+      right: 64px;
+      bottom: 84px;
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: rgba(248, 250, 252, 0.94);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+      z-index: 22;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    #radial-wheel:active {
+      cursor: grabbing;
+      transform: scale(0.97);
+    }
+
+    .wheel-center {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      border: 1.5px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .wheel-item {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #334155;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, transform 0.15s;
+    }
+
+    .wheel-item:hover {
+      background: #2563eb;
+      color: #fff;
+      transform: scale(1.15);
+    }
+
+    /* Contextual Floating Action Bar (Appears below selected formula or 3D shape) */
+    #context-bar {
+      position: absolute;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 8px;
+      background: rgba(248, 250, 252, 0.97);
+      border-radius: 11px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      z-index: 30;
+      white-space: nowrap;
+      animation: popIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #context-bar.visible {
+      display: flex;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .ctx-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: #1e293b;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s, color 0.14s;
+    }
+
+    .ctx-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .ctx-btn.accent {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .ctx-btn.accent:hover {
+      background: #1d4ed8;
+    }
+
+    .ctx-btn.danger {
+      color: #dc2626;
+    }
+
+    .ctx-btn.danger:hover {
+      background: #fee2e2;
+    }
+
+    /* Interactive Parameter Sliders Overlay for Graphed Functions */
+    #param-sliders {
+      position: absolute;
+      top: 58px;
+      left: 18px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(18, 21, 27, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      z-index: 24;
+      min-width: 215px;
+    }
+
+    #param-sliders.visible {
+      display: flex;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #e2e8f0;
+    }
+
+    .slider-row input[type="range"] {
+      width: 100%;
+      accent-color: #3b82f6;
+      cursor: pointer;
+      height: 5px;
+    }
+
+    /* Right Board Header & Sync Badge */
+    .right-header {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .right-label {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.35);
+      font-weight: 500;
+      letter-spacing: 0.3px;
+    }
+
+    .right-actions {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .mini-board-btn {
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(15, 17, 22, 0.65);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mini-board-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
+    /* Formula Quick Input Modal */
+    #formula-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 10, 14, 0.72);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+
+    #formula-modal.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #1b1e24;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 18px 20px;
+      width: 100%;
+      max-width: 390px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-card h3 {
+      font-size: 14.5px;
+      margin-bottom: 6px;
+      color: #f8fafc;
+    }
+
+    .modal-card p {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+    }
+
+    .modal-card input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #111317;
+      color: #fff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    .modal-card input:focus {
+      border-color: #3b82f6;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: #3b82f6;
+      color: #93c5fd;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Toast Notification Banner */
+    #toast-banner {
+      position: absolute;
+      top: 54px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: #e0f2fe;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 50;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    #toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive adjustments for mobile/tablet */
+    @media (max-width: 820px) {
+      #classroom-frame {
+        flex-direction: column;
+      }
+      #left-screen {
+        flex: 1.8;
+        border-radius: 10px 10px 4px 4px;
+      }
+      #right-screen {
+        flex: 0.85;
+        border-radius: 4px 4px 10px 10px;
+      }
+      #radial-wheel {
+        width: 68px;
+        height: 68px;
+        right: 52px;
+        bottom: 68px;
+      }
+      .tb-btn {
+        min-width: 38px;
+        padding: 4px 5px;
+        font-size: 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="classroom-frame">
+    <!-- LEFT PANEL: INTERACTIVE SMART SCREEN -->
+    <section id="left-screen">
+      <div class="corner-mark cm-tl"></div>
+      <div class="corner-mark cm-tr"></div>
+      <div class="corner-mark cm-bl"></div>
+      <div class="corner-mark cm-br"></div>
+
+      <!-- Top Mode & Demo Bar -->
+      <div class="top-header">
+        <div class="mode-badges">
+          <button class="mode-pill active" id="btn-sync-mode" title="Автоматическая зеркальная синхронизация с правой доской">
+            <span class="mode-dot"></span>
+            <span>板书同步模式 · Sync</span>
+          </button>
+          <button class="mode-pill" id="btn-multi-mode" title="Режим мульти-взаимодействия">
+            <span>多屏互动模式 · 3D Lab</span>
+          </button>
+        </div>
+
+        <div class="demo-controls">
+          <button class="demo-btn primary" id="btn-play-demo">▶ Видео-урок (Авто)</button>
+          <button class="demo-btn" id="btn-scene-graph" title="Сцена 1: Графики функций">📈 Графики</button>
+          <button class="demo-btn" id="btn-scene-3d" title="Сцена 2: 3D Куб, пирамиды и сфера">🧊 3D Куб</button>
+        </div>
+      </div>
+
+      <!-- Interactive Parameter Sliders (A, B for sin wave) -->
+      <div id="param-sliders">
+        <div class="slider-row">
+          <div class="slider-header">
+            <span>Амплитуда A</span>
+            <span id="val-A">1.50</span>
+          </div>
+          <input type="range" id="slider-A" min="0.2" max="3.5" step="0.05" value="1.5" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-header">
+            <span>Сдвиг B</span>
+            <span id="val-B">0.00</span>
+          </div>
+          <input type="range" id="slider-B" min="-3.0" max="3.0" step="0.1" value="0" />
+        </div>
+      </div>
+
+      <!-- Right-Edge Vertical Dock -->
+      <aside id="vertical-dock">
+        <button class="vdock-btn active" data-tool="pen" title="Умное перо (распознаёт формулы и 3D фигуры)">✎</button>
+        <button class="vdock-btn" data-tool="select" title="Выделение / Перемещение / Вращение 3D">↖</button>
+        <button class="vdock-btn" data-tool="eraser" title="Ластик (или проведите ладонью)">⌫</button>
+        <div class="vdock-sep"></div>
+        <button class="vdock-btn" id="vdock-formula" title="Ввести формулу для графика">ƒx</button>
+        <button class="vdock-btn" id="vdock-cube" title="Вставить 3D куб">🧊</button>
+        <button class="vdock-btn" id="vdock-sphere" title="Вписать сферу с кольцами">🌐</button>
+        <div class="vdock-sep"></div>
+        <button class="vdock-btn" id="vdock-wipe" title="Очистить доску жестом (Wipe)">🧹</button>
+      </aside>
+
+      <!-- Floating Circular Radial Quick-Wheel (White Disk from video) -->
+      <div id="radial-wheel" title="Перетащите колесо или выберите инструмент">
+        <div class="wheel-center">AI</div>
+        <button class="wheel-item" style="top: 6px; left: 31px;" data-action="pen" title="Перо">✎</button>
+        <button class="wheel-item" style="top: 31px; right: 6px;" data-action="graph" title="Построить график">📈</button>
+        <button class="wheel-item" style="bottom: 6px; left: 31px;" data-action="cube" title="3D Куб">🧊</button>
+        <button class="wheel-item" style="top: 31px; left: 6px;" data-action="wipe" title="Очистить">🧹</button>
+      </div>
+
+      <!-- Contextual Floating Action Bar (below selection / 3D object) -->
+      <div id="context-bar"></div>
+
+      <!-- Bottom Floating White Pill Toolbar -->
+      <div id="bottom-toolbar">
+        <button class="tb-btn" data-tool="select" id="tb-select">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3l14 9-6 2-3 6-5-17z"/></svg>
+          <span>Курсор</span>
+        </button>
+        <button class="tb-btn active" data-tool="pen" id="tb-pen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+          <span>Умн.перо</span>
+        </button>
+        <button class="tb-btn" data-tool="chalk" id="tb-chalk">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+          <span>Мел</span>
+        </button>
+        <button class="tb-btn" data-tool="eraser" id="tb-eraser">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11 20"/></svg>
+          <span>Ластик</span>
+        </button>
+
+        <div class="tb-divider"></div>
+
+        <button class="color-dot-btn active" data-color="#f8fafc" style="background:#f8fafc;" title="Белый мел"></button>
+        <button class="color-dot-btn" data-color="#ef4444" style="background:#ef4444;" title="Красный"></button>
+        <button class="color-dot-btn" data-color="#3b82f6" style="background:#3b82f6;" title="Синий"></button>
+        <button class="color-dot-btn" data-color="#22c55e" style="background:#22c55e;" title="Зелёный"></button>
+        <button class="color-dot-btn" data-color="#eab308" style="background:#eab308;" title="Жёлтый"></button>
+
+        <div class="tb-divider"></div>
+
+        <button class="tb-btn" id="tb-undo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          <span>Назад</span>
+        </button>
+        <button class="tb-btn" id="tb-clear">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          <span>Очистить</span>
+        </button>
+      </div>
+
+      <div id="toast-banner">Распознана формула: y = x² - 3</div>
+      <canvas id="left-canvas"></canvas>
+    </section>
+
+    <!-- RIGHT PANEL: SLATE CHALK WING -->
+    <section id="right-screen">
+      <div class="corner-mark cm-tl"></div>
+      <div class="corner-mark cm-tr"></div>
+      <div class="corner-mark cm-bl"></div>
+      <div class="corner-mark cm-br"></div>
+
+      <div class="right-header">
+        <span class="right-label">副屏板书 · Меловая панель (Автосинхронизация)</span>
+        <div class="right-actions">
+          <button class="mini-board-btn" id="btn-sync-now" title="Перенести записи на главный экран">⇄ На экран</button>
+          <button class="mini-board-btn" id="btn-clear-right" title="Очистить правую доску">Очистить</button>
+        </div>
+      </div>
+
+      <canvas id="right-canvas"></canvas>
+    </section>
+  </div>
+
+  <!-- Formula Quick-Add Modal -->
+  <div id="formula-modal">
+    <div class="modal-card">
+      <h3>ƒ(x) Построение графика функции</h3>
+      <p>Введите математическую функцию (поддерживаются параметры A и B):</p>
+      <input type="text" id="formula-input" value="y = A * sin(x) + B" placeholder="Например: y = x^2 - 3" />
+      <div class="chip-list">
+        <button class="chip" data-f="y = x^2 - 3">y = x^2 - 3</button>
+        <button class="chip" data-f="y = A * sin(x) + B">y = A sin(x) + B</button>
+        <button class="chip" data-f="y = A * cos(x) + B">y = A cos(x) + B</button>
+        <button class="chip" data-f="y = 0.2 * x^3 - 2 * x">y = 0.2x³ - 2x</button>
+      </div>
+      <div class="modal-footer">
+        <button class="demo-btn" id="modal-cancel">Отмена</button>
+        <button class="demo-btn primary" id="modal-apply">Построить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * CHINESE SMART CLASSROOM BLACKBOARD ENGINE
+     * Recreates every single interactive behavior from the video:
+     * 1. Dual-board real-time handwriting sync (right slate <-> left smart screen)
+     * 2. Handwriting recognition of equations (y = x^2 - 3, y = A sin(x) + B)
+     * 3. Interactive coordinate grapher with live A & B parameter sliders
+     * 4. Palm-wipe gesture clearing animation
+     * 5. Freehand 3D Cube sketch -> crisp 3D wireframe cube snapping
+     * 6. 3D Vertex Slicing: tapping/pulling cube vertices detaches blue 3D triangular
+     *    pyramid corner pieces with cross-sections
+     * 7. 3D Inscribed Sphere with vibrant red/green/yellow great-circle rings
+     * 8. Full automated "Replay Video Lesson" mode + full manual touch/mouse control
+     * ============================================================================
+     */
+
+    // --- Utility Math Helpers ---
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+    const easeInOutCubic = (t) =>
+      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    // --- 3D Projection & Vector Math ---
+    function rotX(p, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+    }
+    function rotY(p, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+    }
+    function rotZ(p, a) {
+      const c = Math.cos(a), s = Math.sin(a);
+      return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
+    }
+    function sub3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+    function add3(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+    function scale3(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+    function cross3(a, b) {
+      return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ];
+    }
+    function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function norm3(a) {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    }
+
+    // --- Safe Mathematical Expression Evaluator ---
+    function compileFormula(exprStr) {
+      let s = exprStr.toLowerCase().trim();
+      if (s.startsWith('y')) {
+        const eqIdx = s.indexOf('=');
+        if (eqIdx !== -1) s = s.slice(eqIdx + 1).trim();
+      }
+      // Normalize math syntax
+      s = s
+        .replace(/\^/g, '**')
+        .replace(/(\d)([a-z])/g, '$1*$2')
+        .replace(/([a-z])(\()/g, (m, fn, p) =>
+          ['sin', 'cos', 'tan', 'sqrt', 'abs', 'log', 'exp'].includes(fn) ? m : `${fn}*${p}`
+        )
+        .replace(/\b(a)\s*(sin|cos|tan)/g, 'A*Math.$2')
+        .replace(/\bsin\b/g, 'Math.sin')
+        .replace(/\bcos\b/g, 'Math.cos')
+        .replace(/\btan\b/g, 'Math.tan')
+        .replace(/\bsqrt\b/g, 'Math.sqrt')
+        .replace(/\babs\b/g, 'Math.abs')
+        .replace(/\bpi\b/g, 'Math.PI')
+        .replace(/\ba\b/g, 'A')
+        .replace(/\bb\b/g, 'B');
+
+      try {
+        const fn = new Function('x', 'A', 'B', `try { return (${s}); } catch(e) { return NaN; }`);
+        // Test evaluation
+        fn(1, 1, 0);
+        return fn;
+      } catch (e) {
+        return (x) => Math.sin(x);
+      }
+    }
+
+    // --- Main Smart Classroom Application ---
+    class SmartClassroomApp {
+      constructor() {
+        this.leftCanvas = document.getElementById('left-canvas');
+        this.rightCanvas = document.getElementById('right-canvas');
+        this.leftCtx = this.leftCanvas.getContext('2d');
+        this.rightCtx = this.rightCanvas.getContext('2d');
+
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // Tool & State
+        this.activeTool = 'pen'; // 'select' | 'pen' | 'chalk' | 'eraser'
+        this.activeColor = '#f8fafc';
+        this.syncMode = true;
+
+        // Drawing Strokes
+        this.leftStrokes = [];
+        this.rightStrokes = [];
+        this.undoStack = [];
+        this.currentStroke = null;
+        this.currentBoard = null; // 'left' | 'right'
+
+        // Recognized Formula Objects on Left Screen
+        this.formulas = []; // { id, text, x, y, w, h, color, selected }
+
+        // Interactive Coordinate Graph State
+        this.graph = null; // { x, y, w, h, scaleX, scaleY, functions: [ { label, expr, fn, color } ], paramA, paramB }
+
+        // Interactive 3D Cube Geometry Lab State
+        this.cube3D = null;
+        /*
+          cube3D structure:
+          {
+            cx, cy, size,
+            rotX, rotY,
+            unfold: 0..1,
+            inscribedSphere: false,
+            sphereAlpha: 0,
+            slicedCorners: [ { vertexIdx, progress: 0..1, targetProgress: 1, offsetDir } ]
+          }
+        */
+
+        // Selection Box & Wipe Animation
+        this.selectionBox = null; // { x, y, w, h, targetType, targetId }
+        this.wipeAnim = null;     // { x, progress, active }
+
+        // Demo Automation State
+        this.demoRunning = false;
+        this.demoTimer = 0;
+        this.demoStepIndex = -1;
+
+        // Pointer Interaction State
+        this.draggingCube = false;
+        this.draggingGraph = false;
+        this.dragStart = { x: 0, y: 0 };
+
+        this.bindEvents();
+        this.resizeAll();
+        this.loop();
+      }
+
+      showToast(msg) {
+        const el = document.getElementById('toast-banner');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+      }
+
+      resizeAll() {
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        [
+          [this.leftCanvas, this.leftCtx],
+          [this.rightCanvas, this.rightCtx]
+        ].forEach(([c]) => {
+          const r = c.parentElement.getBoundingClientRect();
+          c.width = Math.max(1, Math.floor(r.width * this.dpr));
+          c.height = Math.max(1, Math.floor(r.height * this.dpr));
+        });
+      }
+
+      saveSnapshot() {
+        this.undoStack.push({
+          leftStrokes: JSON.parse(JSON.stringify(this.leftStrokes)),
+          rightStrokes: JSON.parse(JSON.stringify(this.rightStrokes)),
+          formulas: JSON.parse(JSON.stringify(this.formulas)),
+          graph: this.graph
+            ? {
+                ...this.graph,
+                functions: this.graph.functions.map((f) => ({
+                  label: f.label,
+                  expr: f.expr,
+                  color: f.color
+                }))
+              }
+            : null,
+          cube3D: this.cube3D ? JSON.parse(JSON.stringify(this.cube3D)) : null
+        });
+        if (this.undoStack.length > 25) this.undoStack.shift();
+      }
+
+      undo() {
+        this.stopDemo();
+        const snap = this.undoStack.pop();
+        if (!snap) return;
+        this.leftStrokes = snap.leftStrokes;
+        this.rightStrokes = snap.rightStrokes;
+        this.formulas = snap.formulas;
+        if (snap.graph) {
+          this.graph = {
+            ...snap.graph,
+            functions: snap.graph.functions.map((f) => ({
+              ...f,
+              fn: compileFormula(f.expr)
+            }))
+          };
+          document.getElementById('param-sliders').classList.add('visible');
+        } else {
+          this.graph = null;
+          document.getElementById('param-sliders').classList.remove('visible');
+        }
+        this.cube3D = snap.cube3D;
+        this.hideContextBar();
+      }
+
+      clearBoardWithWipe() {
+        const w = this.leftCanvas.width / this.dpr;
+        this.wipeAnim = { x: w * 0.85, progress: 0 };
+        setTimeout(() => {
+          this.leftStrokes = [];
+          this.formulas = [];
+          this.graph = null;
+          this.cube3D = null;
+          this.selectionBox = null;
+          this.hideContextBar();
+          document.getElementById('param-sliders').classList.remove('visible');
+        }, 240);
+      }
+
+      // --- Heuristic Handwriting & Shape Recognizer ---
+      analyzeStroke(stroke) {
+        if (!stroke || stroke.points.length < 6) return;
+        const pts = stroke.points;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        let pathLen = 0;
+
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+          if (i > 0) {
+            pathLen += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y);
+          }
+        }
+
+        const bw = maxX - minX;
+        const bh = maxY - minY;
+        if (bw < 35 && bh < 35) return;
+
+        // 1. Palm-wipe gesture detection (very wide fast back-and-forth horizontal scribble)
+        if (bw > 220 && pathLen > bw * 2.6 && bh < 190) {
+          this.clearBoardWithWipe();
+          this.showToast('Жест ладони: доска очищена');
+          return;
+        }
+
+        // Only smart-recognize in 'pen' mode
+        if (this.activeTool !== 'pen') return;
+
+        // 2. Detect closed boxy/3D Cube sketch (aspect ratio near square, closed loop)
+        const start = pts[0];
+        const end = pts[pts.length - 1];
+        const closeDist = Math.hypot(end.x - start.x, end.y - start.y);
+        const aspect = bw / Math.max(1, bh);
+
+        if (bw > 65 && bh > 65 && aspect > 0.65 && aspect < 1.55 && closeDist < Math.max(bw, bh) * 0.42) {
+          // Remove rough stroke and snap to interactive 3D Cube!
+          this.leftStrokes = this.leftStrokes.filter((s) => s !== stroke);
+          this.spawnCube3D((minX + maxX) / 2, (minY + maxY) / 2, Math.min(bw, bh) * 0.72);
+          this.showToast('Распознана 3D-фигура: Куб (нажмите на вершины для сечения)');
+          return;
+        }
+
+        // 3. Detect horizontal handwritten math equation
+        if (bw > 85 && bw > bh * 1.45) {
+          const eqText = this.formulas.length === 0 ? 'y = x² - 3' : 'y = A sin(x) + B';
+          const expr = this.formulas.length === 0 ? 'y = x^2 - 3' : 'y = A * sin(x) + B';
+          const fObj = {
+            id: Date.now() + Math.random(),
+            text: eqText,
+            expr,
+            x: minX,
+            y: minY,
+            w: Math.max(bw, 150),
+            h: Math.max(bh, 44),
+            color: this.formulas.length === 0 ? '#ef4444' : '#3b82f6'
+          };
+          this.formulas.push(fObj);
+          this.selectFormula(fObj);
+          this.showToast(`Распознана формула: ${eqText}`);
+        }
+      }
+
+      // --- Formula Selection & Graphing ---
+      selectFormula(fObj) {
+        this.selectionBox = {
+          x: fObj.x - 10,
+          y: fObj.y - 8,
+          w: fObj.w + 20,
+          h: fObj.h + 16,
+          targetType: 'formula',
+          targetId: fObj.id
+        };
+
+        const bar = document.getElementById('context-bar');
+        bar.innerHTML = `
+          <button class="ctx-btn accent" id="ctx-plot">📈 Построить график</button>
+          <button class="ctx-btn" id="ctx-plot-all">📊 Добавить на общий график</button>
+          <button class="ctx-btn danger" id="ctx-del-f">🗑 Удалить</button>
+        `;
+        bar.style.left = `${clamp(fObj.x, 16, this.leftCanvas.width / this.dpr - 320)}px`;
+        bar.style.top = `${clamp(fObj.y + fObj.h + 16, 60, this.leftCanvas.height / this.dpr - 110)}px`;
+        bar.classList.add('visible');
+
+        document.getElementById('ctx-plot').onclick = () => {
+          this.plotFormula(fObj, false);
+          this.hideContextBar();
+        };
+        document.getElementById('ctx-plot-all').onclick = () => {
+          this.plotFormula(fObj, true);
+          this.hideContextBar();
+        };
+        document.getElementById('ctx-del-f').onclick = () => {
+          this.formulas = this.formulas.filter((f) => f.id !== fObj.id);
+          this.hideContextBar();
+        };
+      }
+
+      plotFormula(fObj, append = true) {
+        const w = this.leftCanvas.width / this.dpr;
+        const h = this.leftCanvas.height / this.dpr;
+
+        if (!this.graph || !append) {
+          this.graph = {
+            x: Math.max(24, w * 0.05),
+            y: Math.max(70, h * 0.16),
+            w: Math.min(430, w * 0.48),
+            h: Math.min(340, h * 0.56),
+            scaleX: 34,
+            scaleY: 34,
+            paramA: parseFloat(document.getElementById('slider-A').value),
+            paramB: parseFloat(document.getElementById('slider-B').value),
+            functions: []
+          };
+        }
+
+        // Avoid duplicate identical labels
+        this.graph.functions = this.graph.functions.filter((fn) => fn.label !== fObj.text);
+        this.graph.functions.push({
+          label: fObj.text,
+          expr: fObj.expr,
+          fn: compileFormula(fObj.expr),
+          color: fObj.color || (this.graph.functions.length === 0 ? '#ef4444' : '#3b82f6')
+        });
+
+        // Show parameter sliders if A or B is used
+        const usesParam = this.graph.functions.some((f) => /A|B/.test(f.expr));
+        document.getElementById('param-sliders').classList.toggle('visible', usesParam);
+      }
+
+      // --- 3D Cube Geometry Lab ---
+      spawnCube3D(cx, cy, size = 135) {
+        this.saveSnapshot();
+        this.cube3D = {
+          cx,
+          cy,
+          size,
+          rotX: -0.38,
+          rotY: 0.58,
+          unfold: 0,
+          targetUnfold: 0,
+          inscribedSphere: false,
+          sphereProgress: 0,
+          // Predefined corner pyramids that can be extracted (matching video 0:31-0:37)
+          corners: [
+            { id: 0, vIdx: 4, progress: 0, target: 0 }, // Top-left-front corner
+            { id: 1, vIdx: 5, progress: 0, target: 0 }, // Top-right-front corner
+            { id: 2, vIdx: 6, progress: 0, target: 0 }, // Bottom-right-front corner
+            { id: 3, vIdx: 7, progress: 0, target: 0 }  // Bottom-left-front corner
+          ]
+        };
+        this.showCubeContextBar();
+      }
+
+      showCubeContextBar() {
+        if (!this.cube3D) return;
+        const bar = document.getElementById('context-bar');
+        const c = this.cube3D;
+        const hasSliced = c.corners.some((k) => k.target > 0.5);
+
+        bar.innerHTML = `
+          <button class="ctx-btn accent" id="ctx-slice-corner">📐 ${hasSliced ? 'Вернуть вершины' : 'Отсечь вершину (Пирамида)'}</button>
+          <button class="ctx-btn" id="ctx-sphere">🌐 ${c.inscribedSphere ? 'Скрыть сферу' : 'Вписать сферу'}</button>
+          <button class="ctx-btn" id="ctx-unfold">📦 ${c.targetUnfold > 0.5 ? 'Свернуть куб' : 'Развёртка'}</button>
+          <button class="ctx-btn danger" id="ctx-del-cube">✕</button>
+        `;
+
+        const w = this.leftCanvas.width / this.dpr;
+        const h = this.leftCanvas.height / this.dpr;
+        bar.style.left = `${clamp(c.cx - 210, 14, w - 450)}px`;
+        bar.style.top = `${clamp(c.cy + c.size * 1.15, 65, h - 115)}px`;
+        bar.classList.add('visible');
+
+        document.getElementById('ctx-slice-corner').onclick = () => {
+          // Toggle next unsliced corner or reset all if all sliced
+          const next = c.corners.find((k) => k.target < 0.5);
+          if (next) {
+            next.target = 1;
+            this.showToast('Выделена угловая треугольная пирамида (三棱锥)');
+          } else {
+            c.corners.forEach((k) => (k.target = 0));
+          }
+          this.showCubeContextBar();
+        };
+
+        document.getElementById('ctx-sphere').onclick = () => {
+          c.inscribedSphere = !c.inscribedSphere;
+          if (c.inscribedSphere) {
+            this.showToast('Построена вписанная сфера с главными сечениями');
+          }
+          this.showCubeContextBar();
+        };
+
+        document.getElementById('ctx-unfold').onclick = () => {
+          c.targetUnfold = c.targetUnfold > 0.5 ? 0 : 1;
+          this.showCubeContextBar();
+        };
+
+        document.getElementById('ctx-del-cube').onclick = () => {
+          this.cube3D = null;
+          this.hideContextBar();
+        };
+      }
+
+      hideContextBar() {
+        document.getElementById('context-bar').classList.remove('visible');
+        this.selectionBox = null;
+      }
+
+      // --- Quick Scene Presets & Automated Video Walkthrough ---
+      loadGraphSceneInstant() {
+        this.stopDemo();
+        this.leftStrokes = [];
+        this.rightStrokes = [];
+        this.formulas = [];
+        this.cube3D = null;
+        this.hideContextBar();
+
+        const w = this.leftCanvas.width / this.dpr;
+        const h = this.leftCanvas.height / this.dpr;
+        const rw = this.rightCanvas.width / this.dpr;
+
+        const f1 = {
+          id: 1,
+          text: 'y = x² - 3',
+          expr: 'y = x^2 - 3',
+          x: w * 0.55,
+          y: h * 0.25,
+          w: 165,
+          h: 44,
+          color: '#ef4444'
+        };
+        const f2 = {
+          id: 2,
+          text: 'y = A sin(x) + B',
+          expr: 'y = A * sin(x) + B',
+          x: w * 0.55,
+          y: h * 0.37,
+          w: 215,
+          h: 44,
+          color: '#3b82f6'
+        };
+        this.formulas.push(f1, f2);
+        this.plotFormula(f1, false);
+        this.plotFormula(f2, true);
+
+        // Mirror formula on right slate board just like in the video
+        this.rightStrokes.push({
+          textMirror: 'y = x² - 3',
+          x: rw * 0.28,
+          y: h * 0.28,
+          color: 'rgba(248, 250, 252, 0.85)'
+        });
+      }
+
+      loadCubeSceneInstant() {
+        this.stopDemo();
+        this.leftStrokes = [];
+        this.formulas = [];
+        this.graph = null;
+        document.getElementById('param-sliders').classList.remove('visible');
+
+        const w = this.leftCanvas.width / this.dpr;
+        const h = this.leftCanvas.height / this.dpr;
+        this.spawnCube3D(w * 0.44, h * 0.46, Math.min(w, h) * 0.23);
+        this.cube3D.corners[0].target = 1;
+        this.cube3D.inscribedSphere = true;
+        this.showCubeContextBar();
+      }
+
+      startVideoDemo() {
+        if (this.demoRunning) {
+          this.stopDemo();
+          return;
+        }
+        this.demoRunning = true;
+        this.demoTimer = 0;
+        this.demoStepIndex = -1;
+
+        const btn = document.getElementById('btn-play-demo');
+        btn.textContent = '⏹ Стоп демо';
+        btn.classList.add('running');
+
+        // Reset boards cleanly
+        this.leftStrokes = [];
+        this.rightStrokes = [];
+        this.formulas = [];
+        this.graph = null;
+        this.cube3D = null;
+        this.hideContextBar();
+        document.getElementById('param-sliders').classList.remove('visible');
+      }
+
+      stopDemo() {
+        if (!this.demoRunning) return;
+        this.demoRunning = false;
+        const btn = document.getElementById('btn-play-demo');
+        btn.textContent = '▶ Видео-урок (Авто)';
+        btn.classList.remove('running');
+      }
+
+      updateDemo(dt) {
+        if (!this.demoRunning) return;
+        this.demoTimer += dt;
+        const t = this.demoTimer;
+        const w = this.leftCanvas.width / this.dpr;
+        const h = this.leftCanvas.height / this.dpr;
+        const rw = this.rightCanvas.width / this.dpr;
+
+        // Step 0 (0.3s): Write y = x^2 - 3 on right slate & sync to left smart screen
+        if (t >= 0.3 && this.demoStepIndex < 0) {
+          this.demoStepIndex = 0;
+          this.rightStrokes.push({
+            textMirror: 'y = x² - 3',
+            x: rw * 0.26,
+            y: h * 0.27,
+            color: '#f8fafc'
+          });
+          const f1 = {
+            id: 101,
+            text: 'y = x² - 3',
+            expr: 'y = x^2 - 3',
+            x: w * 0.54,
+            y: h * 0.25,
+            w: 165,
+            h: 44,
+            color: '#ef4444'
+          };
+          this.formulas.push(f1);
+          this.showToast('Синхронизация с правой доски: y = x² - 3');
+        }
+
+        // Step 1 (1.8s): Write y = A sin(x) + B directly on left screen
+        if (t >= 1.8 && this.demoStepIndex < 1) {
+          this.demoStepIndex = 1;
+          const f2 = {
+            id: 102,
+            text: 'y = A sin(x) + B',
+            expr: 'y = A * sin(x) + B',
+            x: w * 0.54,
+            y: h * 0.37,
+            w: 220,
+            h: 44,
+            color: '#3b82f6'
+          };
+          this.formulas.push(f2);
+          this.selectFormula(f2);
+          this.showToast('Выделение формул для построения графиков');
+        }
+
+        // Step 2 (3.2s): Plot both functions on coordinate grid
+        if (t >= 3.2 && this.demoStepIndex < 2) {
+          this.demoStepIndex = 2;
+          this.plotFormula(this.formulas[0], false);
+          this.plotFormula(this.formulas[1], true);
+          this.hideContextBar();
+          this.showToast('Построены графики y = x² - 3 и y = A sin(x) + B');
+        }
+
+        // Step 3 (3.5s - 6.8s): Animate A and B sliders dynamically just like teacher in video!
+        if (t >= 3.5 && t <= 6.8 && this.graph) {
+          const phase = (t - 3.5) * 2.1;
+          const newA = 1.5 + 1.15 * Math.sin(phase);
+          const newB = 0.8 * Math.sin(phase * 0.7);
+          this.graph.paramA = newA;
+          this.graph.paramB = newB;
+          document.getElementById('slider-A').value = newA.toFixed(2);
+          document.getElementById('val-A').textContent = newA.toFixed(2);
+          document.getElementById('slider-B').value = newB.toFixed(2);
+          document.getElementById('val-B').textContent = newB.toFixed(2);
+        }
+
+        // Step 4 (7.3s): Palm-wipe gesture clear
+        if (t >= 7.3 && this.demoStepIndex < 4) {
+          this.demoStepIndex = 4;
+          this.clearBoardWithWipe();
+          this.showToast('Очистка экрана жестом ладони');
+        }
+
+        // Step 5 (8.4s): Sketch 3D Cube and snap into interactive 3D geometry
+        if (t >= 8.4 && this.demoStepIndex < 5) {
+          this.demoStepIndex = 5;
+          this.spawnCube3D(w * 0.45, h * 0.46, Math.min(w, h) * 0.23);
+          this.showToast('Распознан 3D-куб');
+        }
+
+        // Step 6 (10.0s): Extract first blue triangular pyramid corner
+        if (t >= 10.0 && this.demoStepIndex < 6 && this.cube3D) {
+          this.demoStepIndex = 6;
+          this.cube3D.corners[0].target = 1;
+          this.showCubeContextBar();
+          this.showToast('Извлечение угловой треугольной пирамиды (сечение)');
+        }
+
+        // Step 7 (11.6s): Extract second blue pyramid corner
+        if (t >= 11.6 && this.demoStepIndex < 7 && this.cube3D) {
+          this.demoStepIndex = 7;
+          this.cube3D.corners[1].target = 1;
+        }
+
+        // Step 8 (13.3s): Spawn Inscribed Blue Sphere with Red/Green/Yellow rings!
+        if (t >= 13.3 && this.demoStepIndex < 8 && this.cube3D) {
+          this.demoStepIndex = 8;
+          this.cube3D.corners.forEach((k) => (k.target = 0));
+          this.cube3D.inscribedSphere = true;
+          this.showCubeContextBar();
+          this.showToast('Вписанная сфера с ортогональными сечениями');
+        }
+
+        // Gentle rotation during 3D phase
+        if (t >= 8.4 && this.cube3D) {
+          this.cube3D.rotY += dt * 0.35;
+        }
+
+        // End demo at 17.5s (leaving interactive 3D cube ready for user!)
+        if (t >= 17.5) {
+          this.stopDemo();
+          this.showToast('Демо завершено — теперь вы можете вращать куб и рисовать сами!');
+        }
+      }
+
+      // --- Event Bindings (Mouse, Touch, Tools, Wheel) ---
+      bindEvents() {
+        window.addEventListener('resize', () => this.resizeAll());
+
+        // Tool selection buttons
+        document.querySelectorAll('[data-tool]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.setTool(btn.dataset.tool);
+          });
+        });
+
+        // Color swatches
+        document.querySelectorAll('.color-dot-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.color-dot-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            this.activeColor = btn.dataset.color;
+            if (this.activeTool === 'eraser' || this.activeTool === 'select') {
+              this.setTool('pen');
+            }
+          });
+        });
+
+        // Radial Quick-Wheel dragging & actions
+        const wheel = document.getElementById('radial-wheel');
+        let wheelDragging = false;
+        let wheelStart = { x: 0, y: 0, right: 64, bottom: 84 };
+
+        wheel.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('.wheel-item')) return;
+          wheelDragging = true;
+          wheelStart.x = e.clientX;
+          wheelStart.y = e.clientY;
+          wheelStart.right = parseFloat(getComputedStyle(wheel).right);
+          wheelStart.bottom = parseFloat(getComputedStyle(wheel).bottom);
+          wheel.setPointerCapture(e.pointerId);
+        });
+
+        wheel.addEventListener('pointermove', (e) => {
+          if (!wheelDragging) return;
+          const dx = e.clientX - wheelStart.x;
+          const dy = e.clientY - wheelStart.y;
+          const maxW = this.leftCanvas.width / this.dpr - 100;
+          const maxH = this.leftCanvas.height / this.dpr - 100;
+          wheel.style.right = `${clamp(wheelStart.right - dx, 48, maxW)}px`;
+          wheel.style.bottom = `${clamp(wheelStart.bottom - dy, 65, maxH)}px`;
+        });
+
+        wheel.addEventListener('pointerup', () => {
+          wheelDragging = false;
+        });
+
+        wheel.querySelectorAll('.wheel-item').forEach((item) => {
+          item.addEventListener('click', () => {
+            const act = item.dataset.action;
+            if (act === 'pen') this.setTool('pen');
+            if (act === 'graph') this.openFormulaModal();
+            if (act === 'cube') {
+              const w = this.leftCanvas.width / this.dpr;
+              const h = this.leftCanvas.height / this.dpr;
+              this.spawnCube3D(w * 0.48, h * 0.46, Math.min(w, h) * 0.23);
+            }
+            if (act === 'wipe') this.clearBoardWithWipe();
+          });
+        });
+
+        // Top & Dock buttons
+        document.getElementById('btn-sync-mode').addEventListener('click', (e) => {
+          this.syncMode = !this.syncMode;
+          e.currentTarget.classList.toggle('active', this.syncMode);
+          this.showToast(this.syncMode ? 'Синхронизация досок включена' : 'Независимый режим досок');
+        });
+
+        document.getElementById('btn-play-demo').addEventListener('click', () => this.startVideoDemo());
+        document.getElementById('btn-scene-graph').addEventListener('click', () => this.loadGraphSceneInstant());
+        document.getElementById('btn-scene-3d').addEventListener('click', () => this.loadCubeSceneInstant());
+
+        document.getElementById('vdock-formula').addEventListener('click', () => this.openFormulaModal());
+        document.getElementById('vdock-cube').addEventListener('click', () => {
+          const w = this.leftCanvas.width / this.dpr;
+          const h = this.leftCanvas.height / this.dpr;
+          this.spawnCube3D(w * 0.48, h * 0.46, Math.min(w, h) * 0.23);
+        });
+        document.getElementById('vdock-sphere').addEventListener('click', () => {
+          if (!this.cube3D) {
+            const w = this.leftCanvas.width / this.dpr;
+            const h = this.leftCanvas.height / this.dpr;
+            this.spawnCube3D(w * 0.48, h * 0.46, Math.min(w, h) * 0.23);
+          }
+          this.cube3D.inscribedSphere = !this.cube3D.inscribedSphere;
+          this.showCubeContextBar();
+        });
+        document.getElementById('vdock-wipe').addEventListener('click', () => this.clearBoardWithWipe());
+
+        document.getElementById('tb-undo').addEventListener('click', () => this.undo());
+        document.getElementById('tb-clear').addEventListener('click', () => this.clearBoardWithWipe());
+
+        document.getElementById('btn-clear-right').addEventListener('click', () => {
+          this.rightStrokes = [];
+        });
+        document.getElementById('btn-sync-now').addEventListener('click', () => {
+          this.syncRightToLeft();
+        });
+
+        // Parameter Sliders (A & B)
+        const sA = document.getElementById('slider-A');
+        const sB = document.getElementById('slider-B');
+        sA.addEventListener('input', () => {
+          const v = parseFloat(sA.value);
+          document.getElementById('val-A').textContent = v.toFixed(2);
+          if (this.graph) this.graph.paramA = v;
+        });
+        sB.addEventListener('input', () => {
+          const v = parseFloat(sB.value);
+          document.getElementById('val-B').textContent = v.toFixed(2);
+          if (this.graph) this.graph.paramB = v;
+        });
+
+        // Formula Modal
+        document.getElementById('modal-cancel').addEventListener('click', () => {
+          document.getElementById('formula-modal').classList.remove('open');
+        });
+        document.querySelectorAll('.chip').forEach((ch) => {
+          ch.addEventListener('click', () => {
+            document.getElementById('formula-input').value = ch.dataset.f;
+          });
+        });
+        document.getElementById('modal-apply').addEventListener('click', () => {
+          const expr = document.getElementById('formula-input').value.trim();
+          if (expr) {
+            this.saveSnapshot();
+            const fObj = {
+              id: Date.now(),
+              text: expr.replace(/\*/g, ''),
+              expr,
+              x: 340,
+              y: 140,
+              w: 190,
+              h: 40,
+              color: this.graph && this.graph.functions.length > 0 ? '#3b82f6' : '#ef4444'
+            };
+            this.plotFormula(fObj, true);
+            this.showToast(`График построен: ${fObj.text}`);
+          }
+          document.getElementById('formula-modal').classList.remove('open');
+        });
+
+        // Pointer Events for Left & Right Canvases
+        this.attachCanvasPointer(this.leftCanvas, 'left');
+        this.attachCanvasPointer(this.rightCanvas, 'right');
+      }
+
+      setTool(tool) {
+        this.activeTool = tool;
+        document.querySelectorAll('[data-tool]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tool === tool);
+        });
+      }
+
+      openFormulaModal() {
+        document.getElementById('formula-modal').classList.add('open');
+        setTimeout(() => document.getElementById('formula-input').focus(), 40);
+      }
+
+      syncRightToLeft() {
+        const lw = this.leftCanvas.width / this.dpr;
+        const rw = this.rightCanvas.width / this.dpr;
+        const scale = (lw * 0.42) / Math.max(1, rw);
+
+        this.rightStrokes.forEach((s) => {
+          if (s.points) {
+            this.leftStrokes.push({
+              color: s.color,
+              width: s.width,
+              isChalk: s.isChalk,
+              points: s.points.map((p) => ({
+                x: lw * 0.52 + p.x * scale,
+                y: p.y
+              }))
+            });
+          }
+        });
+        this.showToast('Записи синхронизированы на умный экран');
+      }
+
+      attachCanvasPointer(canvas, boardName) {
+        const getPos = (e) => {
+          const r = canvas.getBoundingClientRect();
+          return { x: e.clientX - r.left, y: e.clientY - r.top };
+        };
+
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          this.stopDemo();
+          canvas.setPointerCapture(e.pointerId);
+          const pos = getPos(e);
+
+          if (boardName === 'left') {
+            // 1. Check if clicking a 3D Cube vertex handle to slice/extract corner pyramid!
+            if (this.cube3D && this._projectedCubeVerts) {
+              for (const corner of this.cube3D.corners) {
+                const pv = this._projectedCubeVerts[corner.vIdx];
+                if (pv && Math.hypot(pos.x - pv.x, pos.y - pv.y) < 22) {
+                  corner.target = corner.target > 0.5 ? 0 : 1;
+                  this.showCubeContextBar();
+                  this.showToast(
+                    corner.target > 0.5
+                      ? 'Угловая пирамида отсечена от куба!'
+                      : 'Угловая пирамида возвращена в куб'
+                  );
+                  return;
+                }
+              }
+
+              // Check if dragging inside 3D Cube bounds -> 3D Orbit Rotate
+              const distCube = Math.hypot(pos.x - this.cube3D.cx, pos.y - this.cube3D.cy);
+              if (distCube < this.cube3D.size * 1.15 && (this.activeTool === 'select' || this.activeTool === 'pen')) {
+                this.draggingCube = true;
+                this.dragStart = pos;
+                this.showCubeContextBar();
+                return;
+              }
+            }
+
+            // 2. Check if dragging Graph window
+            if (this.graph && this.activeTool === 'select') {
+              const g = this.graph;
+              if (pos.x >= g.x && pos.x <= g.x + g.w && pos.y >= g.y && pos.y <= g.y + g.h) {
+                this.draggingGraph = true;
+                this.dragStart = { x: pos.x - g.x, y: pos.y - g.y };
+                return;
+              }
+            }
+
+            // 3. Check if tapping a recognized formula pill
+            for (const f of this.formulas) {
+              if (pos.x >= f.x - 8 && pos.x <= f.x + f.w + 8 && pos.y >= f.y - 8 && pos.y <= f.y + f.h + 8) {
+                this.selectFormula(f);
+                return;
+              }
+            }
+
+            this.hideContextBar();
+          }
+
+          // Eraser tool
+          if (this.activeTool === 'eraser') {
+            this.eraseAt(boardName, pos.x, pos.y);
+            this.currentBoard = boardName;
+            return;
+          }
+
+          // Start freehand chalk/stylus stroke
+          this.saveSnapshot();
+          this.currentBoard = boardName;
+          this.currentStroke = {
+            color: this.activeColor,
+            width: this.activeTool === 'chalk' ? 3.2 : 2.6,
+            isChalk: this.activeTool === 'chalk' || boardName === 'right',
+            points: [pos]
+          };
+
+          if (boardName === 'left') {
+            this.leftStrokes.push(this.currentStroke);
+          } else {
+            this.rightStrokes.push(this.currentStroke);
+            // Live mirror to left board if Sync Mode is active
+            if (this.syncMode) {
+              const lw = this.leftCanvas.width / this.dpr;
+              const rw = this.rightCanvas.width / this.dpr;
+              const scale = (lw * 0.42) / Math.max(1, rw);
+              this.mirroredStroke = {
+                color: this.activeColor,
+                width: 2.5,
+                isChalk: false,
+                points: [{ x: lw * 0.52 + pos.x * scale, y: pos.y }]
+              };
+              this.leftStrokes.push(this.mirroredStroke);
+            }
+          }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          const pos = getPos(e);
+
+          if (this.draggingCube && this.cube3D) {
+            const dx = pos.x - this.dragStart.x;
+            const dy = pos.y - this.dragStart.y;
+            this.dragStart = pos;
+            this.cube3D.rotY += dx * 0.012;
+            this.cube3D.rotX = clamp(this.cube3D.rotX + dy * 0.012, -1.35, 1.35);
+            return;
+          }
+
+          if (this.draggingGraph && this.graph) {
+            this.graph.x = pos.x - this.dragStart.x;
+            this.graph.y = pos.y - this.dragStart.y;
+            return;
+          }
+
+          if (this.activeTool === 'eraser' && this.currentBoard === boardName) {
+            this.eraseAt(boardName, pos.x, pos.y);
+            return;
+          }
+
+          if (!this.currentStroke || this.currentBoard !== boardName) return;
+          this.currentStroke.points.push(pos);
+
+          if (boardName === 'right' && this.syncMode && this.mirroredStroke) {
+            const lw = this.leftCanvas.width / this.dpr;
+            const rw = this.rightCanvas.width / this.dpr;
+            const scale = (lw * 0.42) / Math.max(1, rw);
+            this.mirroredStroke.points.push({
+              x: lw * 0.52 + pos.x * scale,
+              y: pos.y
+            });
+          }
+        });
+
+        const endPointer = () => {
+          this.draggingCube = false;
+          this.draggingGraph = false;
+          if (this.currentStroke && this.currentBoard === 'left') {
+            this.analyzeStroke(this.currentStroke);
+          } else if (this.mirroredStroke && this.currentBoard === 'right') {
+            this.analyzeStroke(this.mirroredStroke);
+          }
+          this.currentStroke = null;
+          this.mirroredStroke = null;
+          this.currentBoard = null;
+        };
+
+        canvas.addEventListener('pointerup', endPointer);
+        canvas.addEventListener('pointercancel', endPointer);
+      }
+
+      eraseAt(boardName, x, y) {
+        const list = boardName === 'left' ? this.leftStrokes : this.rightStrokes;
+        const radius = 24;
+        const filtered = list.filter((s) => {
+          if (!s.points) return true;
+          return !s.points.some((p) => Math.hypot(p.x - x, p.y - y) < radius);
+        });
+        if (boardName === 'left') this.leftStrokes = filtered;
+        else this.rightStrokes = filtered;
+      }
+
+      // --- Rendering Methods ---
+      renderStrokes(ctx, strokes) {
+        for (const s of strokes) {
+          if (s.textMirror) {
+            ctx.save();
+            ctx.font = 'italic 600 28px "Inter", serif';
+            ctx.fillStyle = s.color;
+            ctx.fillText(s.textMirror, s.x, s.y);
+            ctx.restore();
+            continue;
+          }
+          const pts = s.points;
+          if (!pts || pts.length < 2) continue;
+          ctx.save();
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = s.width;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (s.isChalk) {
+            ctx.shadowColor = s.color;
+            ctx.shadowBlur = 1.5;
+          }
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const xc = (pts[i].x + pts[i + 1].x) * 0.5;
+            const yc = (pts[i].y + pts[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.x, last.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      renderFormulas(ctx) {
+        for (const f of this.formulas) {
+          ctx.save();
+          // Subtle glass pill around recognized equation
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(f.x - 6, f.y - 4, f.w + 12, f.h + 8, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = 'italic 600 25px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#f8fafc';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(f.text, f.x + 6, f.y + f.h * 0.52);
+          ctx.restore();
+        }
+      }
+
+      renderGraph(ctx) {
+        const g = this.graph;
+        if (!g) return;
+
+        ctx.save();
+        // Card container matching video's crisp coordinate plane
+        ctx.fillStyle = 'rgba(24, 27, 33, 0.92)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(g.x, g.y, g.w, g.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Clip inside graph box
+        ctx.beginPath();
+        ctx.roundRect(g.x, g.y, g.w, g.h, 10);
+        ctx.clip();
+
+        const ox = g.x + g.w * 0.5;
+        const oy = g.y + g.h * 0.52;
+
+        // Gridlines
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1;
+        for (let gx = ox % g.scaleX; gx < g.x + g.w; gx += g.scaleX) {
+          if (gx < g.x) continue;
+          ctx.beginPath();
+          ctx.moveTo(gx, g.y);
+          ctx.lineTo(gx, g.y + g.h);
+          ctx.stroke();
+        }
+        for (let gy = oy % g.scaleY; gy < g.y + g.h; gy += g.scaleY) {
+          if (gy < g.y) continue;
+          ctx.beginPath();
+          ctx.moveTo(g.x, gy);
+          ctx.lineTo(g.x + g.w, gy);
+          ctx.stroke();
+        }
+
+        // Main X & Y Axes
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(g.x + 8, oy);
+        ctx.lineTo(g.x + g.w - 8, oy);
+        ctx.moveTo(ox, g.y + 8);
+        ctx.lineTo(ox, g.y + g.h - 8);
+        ctx.stroke();
+
+        // Axis ticks & labels
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.font = '10px "JetBrains Mono", monospace';
+        ctx.fillText('O', ox + 4, oy + 12);
+        ctx.fillText('x', g.x + g.w - 14, oy - 6);
+        ctx.fillText('y', ox + 7, g.y + 16);
+
+        // Plot each function curve smoothly
+        const xMin = (g.x - ox) / g.scaleX;
+        const xMax = (g.x + g.w - ox) / g.scaleX;
+        const step = (xMax - xMin) / 240;
+
+        g.functions.forEach((fObj, idx) => {
+          ctx.strokeStyle = fObj.color;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          let started = false;
+
+          for (let x = xMin; x <= xMax; x += step) {
+            const y = fObj.fn(x, g.paramA, g.paramB);
+            if (!Number.isFinite(y) || Math.abs(y) > 25) {
+              started = false;
+              continue;
+            }
+            const px = ox + x * g.scaleX;
+            const py = oy - y * g.scaleY;
+            if (!started) {
+              ctx.moveTo(px, py);
+              started = true;
+            } else {
+              ctx.lineTo(px, py);
+            }
+          }
+          ctx.stroke();
+
+          // Legend badge inside top-left of graph
+          ctx.fillStyle = fObj.color;
+          ctx.fillRect(g.x + 12, g.y + 12 + idx * 18, 10, 10);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '11px "JetBrains Mono", monospace';
+          ctx.fillText(fObj.label, g.x + 28, g.y + 21 + idx * 18);
+        });
+
+        ctx.restore();
+      }
+
+      renderCube3D(ctx, dt) {
+        const c = this.cube3D;
+        if (!c) return;
+
+        // Smoothly interpolate animations
+        c.unfold = lerp(c.unfold, c.targetUnfold, Math.min(1, dt * 6));
+        c.sphereProgress = lerp(c.sphereProgress, c.inscribedSphere ? 1 : 0, Math.min(1, dt * 5));
+        c.corners.forEach((k) => {
+          k.progress = lerp(k.progress, k.target, Math.min(1, dt * 5.5));
+        });
+
+        const s = c.size * 0.55;
+        // 8 vertices of cube centered at origin
+        const baseVerts = [
+          [-s, -s, -s], // 0: back-bottom-left
+          [ s, -s, -s], // 1: back-bottom-right
+          [ s,  s, -s], // 2: back-top-right
+          [-s,  s, -s], // 3: back-top-left
+          [-s,  s,  s], // 4: front-top-left
+          [ s,  s,  s], // 5: front-top-right
+          [ s, -s,  s], // 6: front-bottom-right
+          [-s, -s,  s]  // 7: front-bottom-left
+        ];
+
+        const projectPt = (p3) => {
+          let p = rotY(p3, c.rotY);
+          p = rotX(p, c.rotX);
+          const fov = 520;
+          const z = p[2] + fov;
+          const scale = fov / Math.max(120, z);
+          return {
+            x: c.cx + p[0] * scale,
+            y: c.cy - p[1] * scale,
+            z: p[2],
+            scale
+          };
+        };
+
+        const projVerts = baseVerts.map(projectPt);
+        this._projectedCubeVerts = projVerts;
+
+        ctx.save();
+
+        // 1. If unfolding net is active, draw unfolded 6 square faces
+        if (c.unfold > 0.03) {
+          const u = easeInOutCubic(c.unfold);
+          const d = s * 2;
+          // 6 faces in cross net: center, top, bottom, left, right, far-right
+          const netFaces = [
+            { ox: 0, oy: 0, rot: 0 },
+            { ox: 0, oy: d, rot: 0 },
+            { ox: 0, oy: -d, rot: 0 },
+            { ox: -d, oy: 0, rot: 0 },
+            { ox: d, oy: 0, rot: 0 },
+            { ox: d * 2, oy: 0, rot: 0 }
+          ];
+          netFaces.forEach((nf) => {
+            const corners3D = [
+              [-s + nf.ox * u, -s + nf.oy * u, s * (1 - u)],
+              [ s + nf.ox * u, -s + nf.oy * u, s * (1 - u)],
+              [ s + nf.ox * u,  s + nf.oy * u, s * (1 - u)],
+              [-s + nf.ox * u,  s + nf.oy * u, s * (1 - u)]
+            ].map(projectPt);
+
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.24)';
+            ctx.strokeStyle = '#93c5fd';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(corners3D[0].x, corners3D[0].y);
+            corners3D.slice(1).forEach((pt) => ctx.lineTo(pt.x, pt.y));
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          });
+        }
+
+        // 2. Inscribed Sphere with Red, Green, Yellow Great-Circle Rings (Video 0:39-0:40)
+        if (c.sphereProgress > 0.02) {
+          const sp = easeOutCubic(c.sphereProgress);
+          const center2D = projectPt([0, 0, 0]);
+          const rad2D = s * center2D.scale * sp;
+
+          // Shaded translucent blue 3D sphere body
+          const grad = ctx.createRadialGradient(
+            center2D.x - rad2D * 0.32,
+            center2D.y - rad2D * 0.32,
+            rad2D * 0.08,
+            center2D.x,
+            center2D.y,
+            rad2D
+          );
+          grad.addColorStop(0, 'rgba(147, 197, 253, 0.72)');
+          grad.addColorStop(0.55, 'rgba(37, 99, 235, 0.56)');
+          grad.addColorStop(1, 'rgba(29, 78, 216, 0.32)');
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(center2D.x, center2D.y, rad2D, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Orthogonal Great Circles (Red Equator, Green Meridian, Yellow Meridian)
+          const drawGreatCircle = (axis, color) => {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            const steps = 64;
+            for (let i = 0; i <= steps; i++) {
+              const a = (i / steps) * Math.PI * 2;
+              let pt3;
+              if (axis === 'XZ') pt3 = [Math.cos(a) * s * sp, 0, Math.sin(a) * s * sp];
+              if (axis === 'XY') pt3 = [Math.cos(a) * s * sp, Math.sin(a) * s * sp, 0];
+              if (axis === 'YZ') pt3 = [0, Math.cos(a) * s * sp, Math.sin(a) * s * sp];
+              const p2 = projectPt(pt3);
+              if (i === 0) ctx.moveTo(p2.x, p2.y);
+              else ctx.lineTo(p2.x, p2.y);
+            }
+            ctx.stroke();
+          };
+
+          drawGreatCircle('XZ', '#ef4444'); // Red equatorial ring
+          drawGreatCircle('XY', '#22c55e'); // Green vertical ring
+          drawGreatCircle('YZ', '#eab308'); // Yellow meridian ring
+        }
+
+        // 3. Draw Cube Wireframe Edges (with hidden back-edge dashed lines)
+        if (c.unfold < 0.85) {
+          const edges = [
+            [0, 1], [1, 2], [2, 3], [3, 0], // Back face
+            [4, 5], [5, 6], [6, 7], [7, 4], // Front face
+            [0, 7], [1, 6], [2, 5], [3, 4]  // Connecting edges
+          ];
+
+          // Find deepest vertex (backmost) so edges touching it are drawn dashed
+          let minZIdx = 0;
+          projVerts.forEach((pv, idx) => {
+            if (pv.z < projVerts[minZIdx].z) minZIdx = idx;
+          });
+
+          edges.forEach(([i, j]) => {
+            const isHidden = i === minZIdx || j === minZIdx;
+            ctx.strokeStyle = isHidden ? 'rgba(248, 250, 252, 0.38)' : 'rgba(248, 250, 252, 0.92)';
+            ctx.lineWidth = isHidden ? 1.3 : 2.0;
+            ctx.setLineDash(isHidden ? [5, 5] : []);
+            ctx.beginPath();
+            ctx.moveTo(projVerts[i].x, projVerts[i].y);
+            ctx.lineTo(projVerts[j].x, projVerts[j].y);
+            ctx.stroke();
+          });
+          ctx.setLineDash([]);
+        }
+
+        // 4. Sliced & Extracted 3D Triangular Pyramid Corner Pieces (Video 0:31-0:37)
+        c.corners.forEach((corner) => {
+          const t = easeOutCubic(corner.progress);
+          const v = baseVerts[corner.vIdx];
+          // 3 adjacent edge midpoints forming the triangular slice plane
+          const m1 = [v[0] * 0.15, v[1], v[2]];
+          const m2 = [v[0], v[1] * 0.15, v[2]];
+          const m3 = [v[0], v[1], v[2] * 0.15];
+
+          // Draw cross-section triangle inside the cube
+          if (t > 0.02) {
+            const pM1 = projectPt(m1);
+            const pM2 = projectPt(m2);
+            const pM3 = projectPt(m3);
+            ctx.fillStyle = `rgba(59, 130, 246, ${0.28 * t})`;
+            ctx.strokeStyle = `rgba(96, 165, 250, ${0.85 * t})`;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(pM1.x, pM1.y);
+            ctx.lineTo(pM2.x, pM2.y);
+            ctx.lineTo(pM3.x, pM3.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Extracted solid shaded blue triangular pyramid translated outward!
+            const outDir = norm3(v);
+            const shift = scale3(outDir, s * 1.45 * t);
+            const pyrVerts = [v, m1, m2, m3].map((pt) => projectPt(add3(pt, shift)));
+
+            const faces = [
+              { idx: [0, 1, 2], col: 'rgba(59, 130, 246, 0.86)' },
+              { idx: [0, 2, 3], col: 'rgba(37, 99, 235, 0.78)' },
+              { idx: [0, 3, 1], col: 'rgba(96, 165, 250, 0.88)' },
+              { idx: [1, 3, 2], col: 'rgba(29, 78, 216, 0.90)' }
+            ];
+
+            faces.forEach((f) => {
+              const a = pyrVerts[f.idx[0]];
+              const b = pyrVerts[f.idx[1]];
+              const d = pyrVerts[f.idx[2]];
+              ctx.fillStyle = f.col;
+              ctx.strokeStyle = '#dbeafe';
+              ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.lineTo(d.x, d.y);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            });
+          }
+
+          // Interactive glowing vertex handle on front vertices
+          const pv = projVerts[corner.vIdx];
+          ctx.fillStyle = corner.target > 0.5 ? '#3b82f6' : '#ffffff';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(pv.x, pv.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+
+      renderWipe(ctx, dt) {
+        if (!this.wipeAnim) return;
+        this.wipeAnim.progress += dt * 2.8;
+        const p = this.wipeAnim.progress;
+        if (p >= 1) {
+          this.wipeAnim = null;
+          return;
+        }
+        const w = this.leftCanvas.width / this.dpr;
+        const h = this.leftCanvas.height / this.dpr;
+        const sweepX = w * (0.85 - p * 0.75);
+
+        ctx.save();
+        const grad = ctx.createLinearGradient(sweepX - 60, 0, sweepX + 60, 0);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(sweepX - 60, 40, 120, h - 80);
+        ctx.restore();
+      }
+
+      loop() {
+        let last = performance.now();
+        const frame = (now) => {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+
+          this.updateDemo(dt);
+
+          // Render Left Smart Screen
+          const lw = this.leftCanvas.width / this.dpr;
+          const lh = this.leftCanvas.height / this.dpr;
+          this.leftCtx.save();
+          this.leftCtx.scale(this.dpr, this.dpr);
+          this.leftCtx.clearRect(0, 0, lw, lh);
+
+          this.renderStrokes(this.leftCtx, this.leftStrokes);
+          this.renderFormulas(this.leftCtx);
+          this.renderGraph(this.leftCtx);
+          this.renderCube3D(this.leftCtx, dt);
+
+          if (this.selectionBox) {
+            const sb = this.selectionBox;
+            this.leftCtx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            this.leftCtx.lineWidth = 1.2;
+            this.leftCtx.strokeRect(sb.x, sb.y, sb.w, sb.h);
+          }
+
+          this.renderWipe(this.leftCtx, dt);
+          this.leftCtx.restore();
+
+          // Render Right Slate Board
+          const rw = this.rightCanvas.width / this.dpr;
+          const rh = this.rightCanvas.height / this.dpr;
+          this.rightCtx.save();
+          this.rightCtx.scale(this.dpr, this.dpr);
+          this.rightCtx.clearRect(0, 0, rw, rh);
+          this.renderStrokes(this.rightCtx, this.rightStrokes);
+          this.rightCtx.restore();
+
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      new SmartClassroomApp();
+    });
+  </script>
+</body>
+</html>
