@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PURE BLACKBOARD — Интерактивная доска и графики</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --board-bg: #0c0e12;
+      --surface: rgba(18, 21, 28, 0.92);
+      --surface-elevated: rgba(27, 31, 41, 0.96);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --text: #f4f4f6;
+      --text-dim: #9499a8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--board-bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+    }
+
+    /* Full-screen pure blackboard canvas */
+    #board-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+      z-index: 1;
+    }
+
+    /* Overlay layer for RMB selection box, context menu, double-click picker, and graph cards */
+    #overlay-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    /* Right-click selection box */
+    #rmb-box {
+      position: fixed;
+      display: none;
+      border: 1.5px dashed var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    /* Contextual action menu after releasing RMB */
+    #rmb-menu {
+      position: fixed;
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 196px;
+      background: var(--surface-elevated);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 5px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+      z-index: 30;
+    }
+
+    #rmb-menu.open {
+      display: flex;
+    }
+
+    .rmb-preview-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ctx-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 9px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .ctx-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .ctx-item.primary-action {
+      background: var(--accent-soft);
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .ctx-item.primary-action:hover {
+      background: rgba(56, 189, 248, 0.25);
+    }
+
+    .ctx-item.danger:hover {
+      background: rgba(248, 113, 113, 0.14);
+      color: var(--danger);
+    }
+
+    /* Double-click LMB compact floating tool picker */
+    #dbl-picker {
+      position: fixed;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      width: 268px;
+      background: var(--surface-elevated);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+      pointer-events: auto;
+      z-index: 35;
+    }
+
+    #dbl-picker.open {
+      display: flex;
+    }
+
+    .picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .picker-close {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    .picker-close:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .p-tool-btn {
+      padding: 6px 6px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.12s ease;
+    }
+
+    .p-tool-btn:hover {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .p-tool-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .picker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .swatches {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.12);
+    }
+
+    .swatch-btn.active {
+      border-color: #ffffff;
+      transform: scale(1.15);
+    }
+
+    .size-slider {
+      width: 84px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .picker-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Tiny unobtrusive corner pill (>95% pure board) */
+    #corner-pill {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-dim);
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    #corner-pill strong {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .pill-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .pill-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #7dd3fc;
+    }
+
+    /* Draggable & Resizable Graph Card ("не большой квадратик удобный для меня") */
+    .graph-card {
+      position: fixed;
+      width: 276px;
+      height: 276px;
+      min-width: 200px;
+      min-height: 190px;
+      background: #11141c;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: auto;
+      z-index: 15;
+    }
+
+    .graph-card.focused {
+      border-color: var(--accent);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+
+    .graph-header {
+      height: 30px;
+      min-height: 30px;
+      background: #181c27;
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .graph-header:active {
+      cursor: grabbing;
+    }
+
+    .graph-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .graph-head-btns {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .g-icon-btn {
+      width: 20px;
+      height: 20px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .g-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .g-icon-btn.close:hover {
+      background: rgba(248, 113, 113, 0.18);
+      color: var(--danger);
+    }
+
+    .graph-formula-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 7px;
+      background: #141822;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .graph-fx-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .graph-formula-input {
+      flex: 1;
+      min-width: 0;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 6px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      outline: none;
+    }
+
+    .graph-formula-input:focus {
+      border-color: var(--accent);
+    }
+
+    .graph-formula-input.err {
+      border-color: var(--danger);
+    }
+
+    .graph-params {
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      padding: 4px 8px;
+      background: #131720;
+      border-bottom: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      color: var(--text-dim);
+    }
+
+    .graph-params.has-params {
+      display: flex;
+    }
+
+    .g-param-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .g-param-row input {
+      flex: 1;
+      height: 4px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .graph-canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #0a0c10;
+    }
+
+    .graph-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Bottom-right resize handle */
+    .graph-resize {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 14px;
+      height: 14px;
+      cursor: nwse-resize;
+      touch-action: none;
+      background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.28) 50%);
+      border-bottom-right-radius: 10px;
+    }
+
+    /* Inline text note editor on board */
+    #text-note-input {
+      position: fixed;
+      display: none;
+      min-width: 120px;
+      background: rgba(18, 21, 28, 0.95);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 4px 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      outline: none;
+      z-index: 40;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="board-canvas"></canvas>
+
+  <div id="overlay-layer">
+    <div id="rmb-box"></div>
+
+    <!-- RMB Contextual Menu -->
+    <div id="rmb-menu">
+      <div class="rmb-preview-tag" id="rmb-ocr-preview">Формула: x + 2</div>
+      <button class="ctx-item primary-action" id="ctx-plot-graph">📈 Построить график</button>
+      <button class="ctx-item" id="ctx-edit-formula">✎ Построить со своей формулой</button>
+      <button class="ctx-item danger" id="ctx-delete-strokes">⌫ Удалить штрихи в области</button>
+    </div>
+
+    <!-- Double-Click LMB Quick Tool Picker -->
+    <div id="dbl-picker">
+      <div class="picker-head">
+        <span>Инструменты (двойной ЛКМ)</span>
+        <button class="picker-close" id="picker-close" title="Закрыть">✕</button>
+      </div>
+      <div class="tool-grid">
+        <button class="p-tool-btn active" data-tool="chalk">Мел (1)</button>
+        <button class="p-tool-btn" data-tool="pen">Перо (2)</button>
+        <button class="p-tool-btn" data-tool="eraser">Ластик (3)</button>
+        <button class="p-tool-btn" data-tool="line">Линия</button>
+        <button class="p-tool-btn" data-tool="arrow">Стрелка</button>
+        <button class="p-tool-btn" data-tool="rect">Рамка</button>
+        <button class="p-tool-btn" data-tool="circle">Круг</button>
+        <button class="p-tool-btn" data-tool="text">Текст</button>
+        <button class="p-tool-btn" id="picker-spawn-graph">📈 График</button>
+      </div>
+      <div class="picker-row">
+        <div class="swatches">
+          <button class="swatch-btn active" data-col="#f4f4f6" style="background:#f4f4f6" title="Белый"></button>
+          <button class="swatch-btn" data-col="#fde047" style="background:#fde047" title="Жёлтый"></button>
+          <button class="swatch-btn" data-col="#38bdf8" style="background:#38bdf8" title="Циан"></button>
+          <button class="swatch-btn" data-col="#4ade80" style="background:#4ade80" title="Зелёный"></button>
+          <button class="swatch-btn" data-col="#f472b6" style="background:#f472b6" title="Розовый"></button>
+          <button class="swatch-btn" data-col="#fb923c" style="background:#fb923c" title="Оранжевый"></button>
+        </div>
+        <input type="range" class="size-slider" id="picker-size" min="1.5" max="14" step="0.5" value="3" title="Толщина" />
+      </div>
+      <div class="picker-actions">
+        <button class="p-tool-btn" id="picker-undo">↶ Назад</button>
+        <button class="p-tool-btn" id="picker-grid">⊞ Сетка</button>
+        <button class="p-tool-btn" id="picker-clear">Очистить</button>
+      </div>
+    </div>
+
+    <!-- Minimal corner pill -->
+    <div id="corner-pill">
+      <span id="pill-status"><strong>Мел</strong> · 2×ЛКМ: меню · ПКМ: график</span>
+      <button class="pill-btn" id="pill-new-graph">+ График</button>
+    </div>
+  </div>
+
+  <input type="text" id="text-note-input" placeholder="Введите текст..." />
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. RECURSIVE-DESCENT MATH PARSER & JIT FUNCTION EVALUATOR
+     * Supports implicit multiplication (2x, 3sin(x), (x+1)(x-1)), powers (^),
+     * standard/scientific functions, and automatic free parameters (a, b, k...).
+     * ============================================================================
+     */
+    const FUNCS_MAP = {
+      sin: Math.sin,
+      cos: Math.cos,
+      tan: Math.tan,
+      asin: Math.asin,
+      acos: Math.acos,
+      atan: Math.atan,
+      sinh: Math.sinh,
+      cosh: Math.cosh,
+      tanh: Math.tanh,
+      sqrt: Math.sqrt,
+      cbrt: Math.cbrt,
+      abs: Math.abs,
+      ln: Math.log,
+      log: Math.log10,
+      log2: Math.log2,
+      exp: Math.exp,
+      sign: Math.sign,
+      floor: Math.floor,
+      ceil: Math.ceil,
+      sigmoid: (v) => 1 / (1 + Math.exp(-v)),
+      relu: (v) => (v > 0 ? v : 0)
+    };
+
+    function compileFunction(rawExpr) {
+      let expr = String(rawExpr || '').trim();
+      if (!expr) return { fn: null, params: [], error: null };
+
+      const eqIndex = expr.indexOf('=');
+      if (eqIndex !== -1) {
+        expr = expr.slice(eqIndex + 1).trim();
+      }
+      if (!expr) return { fn: null, params: [], error: 'Пустое выражение' };
+
+      expr = expr
+        .replace(/²/g, '^2')
+        .replace(/³/g, '^3')
+        .replace(/·/g, '*')
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/−/g, '-')
+        .replace(/π/g, 'pi')
+        .replace(/√\(/g, 'sqrt(')
+        .replace(/√([a-zA-Z0-9.]+)/g, 'sqrt($1)');
+
+      const tokens = [];
+      const re = /\s*([0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?|[a-zA-Z_][a-zA-Z0-9_]*|\^|\+|\-|\*|\/|\(|\)|,)\s*/gi;
+      let m, pos = 0;
+      while ((m = re.exec(expr)) !== null) {
+        if (m.index !== pos) return { fn: null, params: [], error: 'Некорректный символ' };
+        tokens.push(m[1]);
+        pos = re.lastIndex;
+      }
+      if (pos !== expr.length) return { fn: null, params: [], error: 'Ошибка синтаксиса' };
+
+      const paramsSet = new Set();
+      const out = [];
+      const isNum = (t) => /^[0-9.]/.test(t);
+      const isId = (t) => /^[a-zA-Z_]/.test(t);
+
+      for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        const low = t.toLowerCase();
+        const prev = out[out.length - 1];
+
+        if (prev !== undefined) {
+          const prevVal = isNum(prev) || prev === ')' || (isId(prev) && !FUNCS_MAP[prev.toLowerCase()]);
+          const curVal = isNum(t) || t === '(' || isId(t);
+          if (prevVal && curVal) out.push('*');
+        }
+
+        if (isId(t)) {
+          if (FUNCS_MAP[low]) {
+            out.push(low);
+          } else if (low === 'pi') {
+            out.push('Math.PI');
+          } else if (low === 'e') {
+            out.push('Math.E');
+          } else if (low === 'x') {
+            out.push('x');
+          } else {
+            paramsSet.add(t);
+            out.push(`P["${t}"]`);
+          }
+        } else if (t === '^') {
+          out.push('**');
+        } else {
+          out.push(t);
+        }
+      }
+
+      try {
+        const fnNames = Object.keys(FUNCS_MAP);
+        const fnVals = Object.values(FUNCS_MAP);
+        const raw = new Function('x', 'P', ...fnNames, `return (${out.join(' ')});`);
+        const testP = {};
+        paramsSet.forEach((p) => (testP[p] = 1));
+        const probe = raw(1, testP, ...fnVals);
+        if (typeof probe !== 'number') return { fn: null, params: [], error: 'Не число' };
+
+        return {
+          fn: (x, P) => {
+            try { return raw(x, P, ...fnVals); } catch { return NaN; }
+          },
+          params: Array.from(paramsSet),
+          error: null
+        };
+      } catch {
+        return { fn: null, params: [], error: 'Ошибка формулы' };
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. LIGHTWEIGHT GEOMETRIC STROKE OCR FOR HANDWRITTEN FORMULAS ON BOARD
+     * ============================================================================
+     */
+    function recognizeStrokesFormula(strokes) {
+      if (!strokes || strokes.length === 0) return 'x + 2';
+      const boxes = strokes.map((s) => {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        s.points.forEach((p) => {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        });
+        return {
+          strokes: [s],
+          minX, maxX, minY, maxY,
+          w: Math.max(4, maxX - minX),
+          h: Math.max(4, maxY - minY),
+          cy: (minY + maxY) * 0.5
+        };
+      }).sort((a, b) => a.minX - b.minX);
+
+      // Merge stacked strokes (like '=' or '+')
+      const glyphs = [];
+      const used = new Array(boxes.length).fill(false);
+      for (let i = 0; i < boxes.length; i++) {
+        if (used[i]) continue;
+        used[i] = true;
+        const g = { ...boxes[i], strokes: [...boxes[i].strokes] };
+        for (let j = i + 1; j < boxes.length; j++) {
+          if (used[j]) continue;
+          const b = boxes[j];
+          const ovX = Math.min(g.maxX, b.maxX) - Math.max(g.minX, b.minX);
+          const vGap = Math.max(0, Math.max(g.minY, b.minY) - Math.min(g.maxY, b.maxY));
+          if (ovX > Math.min(g.w, b.w) * 0.35 && vGap < Math.max(g.h, b.h) * 1.4) {
+            used[j] = true;
+            g.strokes.push(...b.strokes);
+            g.minX = Math.min(g.minX, b.minX);
+            g.maxX = Math.max(g.maxX, b.maxX);
+            g.minY = Math.min(g.minY, b.minY);
+            g.maxY = Math.max(g.maxY, b.maxY);
+            g.w = g.maxX - g.minX;
+            g.h = g.maxY - g.minY;
+            g.cy = (g.minY + g.maxY) * 0.5;
+          }
+        }
+        glyphs.push(g);
+      }
+
+      const heights = glyphs.map((g) => g.h).sort((a, b) => a - b);
+      const medH = heights[Math.floor(heights.length / 2)] || 36;
+      const avgCy = glyphs.reduce((acc, g) => acc + g.cy, 0) / glyphs.length;
+
+      const sym = glyphs.map((g, idx) => {
+        const isSup = idx > 0 && g.cy < avgCy - medH * 0.32 && g.h < medH * 0.72;
+        if (g.strokes.length === 2) {
+          const s1 = g.strokes[0].points;
+          const s2 = g.strokes[1].points;
+          const w1 = Math.abs(s1[s1.length - 1].x - s1[0].x), h1 = Math.abs(s1[s1.length - 1].y - s1[0].y);
+          const w2 = Math.abs(s2[s2.length - 1].x - s2[0].x), h2 = Math.abs(s2[s2.length - 1].y - s2[0].y);
+          if (w1 > h1 * 1.7 && w2 > h2 * 1.7) return '=';
+          if ((w1 > h1 * 1.5 && h2 > w2 * 1.5) || (w2 > h2 * 1.5 && h1 > w1 * 1.5)) return '+';
+          return idx === 0 ? 'y' : 'x';
+        }
+        const pts = g.strokes[0].points;
+        const start = pts[0], end = pts[pts.length - 1];
+        const aspect = g.w / g.h;
+        if (aspect > 2.2 && g.h < medH * 0.45) return '-';
+        if (aspect < 0.38) return isSup ? '^1' : '1';
+        if (Math.hypot(end.x - start.x, end.y - start.y) < Math.max(g.w, g.h) * 0.32) return isSup ? '^0' : '0';
+        if (idx === 0 && glyphs.length >= 3) return 'y';
+        return isSup ? '^2' : '2';
+      });
+
+      const joined = sym.join(' ').replace(/\s+\^/g, '^').trim();
+      const eqPos = joined.indexOf('=');
+      const rhs = eqPos !== -1 ? joined.slice(eqPos + 1).trim() : joined;
+      return rhs || 'x + 2';
+    }
+
+    /**
+     * ============================================================================
+     * 3. FULL-SCREEN BLACKBOARD ENGINE (SMOOTH FREEHAND, SHAPES, TEXT, RMB BOX)
+     * ============================================================================
+     */
+    const boardCanvas = document.getElementById('board-canvas');
+    const boardCtx = boardCanvas.getContext('2d');
+    const overlayLayer = document.getElementById('overlay-layer');
+    const rmbBoxEl = document.getElementById('rmb-box');
+    const rmbMenuEl = document.getElementById('rmb-menu');
+    const rmbOcrPreview = document.getElementById('rmb-ocr-preview');
+    const dblPickerEl = document.getElementById('dbl-picker');
+    const textNoteInput = document.getElementById('text-note-input');
+    const pillStatus = document.getElementById('pill-status');
+
+    const TOOL_NAMES = {
+      chalk: 'Мел',
+      pen: 'Перо',
+      eraser: 'Ластик',
+      line: 'Линия',
+      arrow: 'Стрелка',
+      rect: 'Рамка',
+      circle: 'Круг',
+      text: 'Текст'
+    };
+
+    const boardState = {
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      tool: 'chalk',
+      color: '#f4f4f6',
+      size: 3,
+      showGrid: false,
+      items: [], // { type: 'stroke'|'shape'|'text', ... }
+      undoStack: [],
+      redoStack: [],
+      activeItem: null,
+      lmbDown: false,
+      rmbDown: false,
+      rmbStart: null,
+      rmbRect: null,
+      textPos: null
+    };
+
+    function resizeBoard() {
+      boardState.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      boardCanvas.width = Math.floor(window.innerWidth * boardState.dpr);
+      boardCanvas.height = Math.floor(window.innerHeight * boardState.dpr);
+      renderBoard();
+    }
+
+    function pushUndo() {
+      boardState.undoStack.push(JSON.parse(JSON.stringify(boardState.items)));
+      if (boardState.undoStack.length > 60) boardState.undoStack.shift();
+      boardState.redoStack = [];
+    }
+
+    function undoBoard() {
+      if (boardState.undoStack.length === 0) return;
+      boardState.redoStack.push(JSON.parse(JSON.stringify(boardState.items)));
+      boardState.items = boardState.undoStack.pop();
+      renderBoard();
+    }
+
+    function redoBoard() {
+      if (boardState.redoStack.length === 0) return;
+      boardState.undoStack.push(JSON.parse(JSON.stringify(boardState.items)));
+      boardState.items = boardState.redoStack.pop();
+      renderBoard();
+    }
+
+    function setActiveTool(tool) {
+      boardState.tool = tool;
+      document.querySelectorAll('.p-tool-btn[data-tool]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tool === tool);
+      });
+      boardCanvas.style.cursor = tool === 'text' ? 'text' : 'crosshair';
+      updatePill();
+    }
+
+    function updatePill() {
+      pillStatus.innerHTML = `<strong>${TOOL_NAMES[boardState.tool] || 'Мел'}</strong> · 2×ЛКМ: меню · ПКМ: график`;
+    }
+
+    function renderBoard() {
+      const ctx = boardCtx;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      ctx.save();
+      ctx.scale(boardState.dpr, boardState.dpr);
+
+      // Pure chalkboard base
+      ctx.fillStyle = '#0c0e12';
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle chalkboard grain dots
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.022)';
+      for (let gx = 16; gx < w; gx += 44) {
+        for (let gy = 18; gy < h; gy += 44) {
+          ctx.fillRect(gx + ((gy * 7) % 11), gy, 1, 1);
+        }
+      }
+
+      // Optional coordinate/dot grid
+      if (boardState.showGrid) {
+        const step = 36;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.055)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = step; x < w; x += step) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let y = step; y < h; y += step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+      }
+
+      const drawItem = (it) => {
+        if (it.type === 'stroke') {
+          const pts = it.points;
+          if (!pts || pts.length < 2) return;
+          ctx.save();
+          ctx.strokeStyle = it.color;
+          ctx.lineWidth = it.size;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (it.isChalk) {
+            ctx.shadowColor = it.color;
+            ctx.shadowBlur = 1.5;
+          }
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+            const my = (pts[i].y + pts[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+          }
+          ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+          ctx.stroke();
+          ctx.restore();
+        } else if (it.type === 'shape') {
+          ctx.save();
+          ctx.strokeStyle = it.color;
+          ctx.lineWidth = it.size;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const { x1, y1, x2, y2, kind } = it;
+
+          if (kind === 'line' || kind === 'arrow') {
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            if (kind === 'arrow') {
+              const ang = Math.atan2(y2 - y1, x2 - x1);
+              const headLen = Math.max(10, it.size * 3.6);
+              ctx.beginPath();
+              ctx.moveTo(x2, y2);
+              ctx.lineTo(x2 - headLen * Math.cos(ang - 0.45), y2 - headLen * Math.sin(ang - 0.45));
+              ctx.moveTo(x2, y2);
+              ctx.lineTo(x2 - headLen * Math.cos(ang + 0.45), y2 - headLen * Math.sin(ang + 0.45));
+              ctx.stroke();
+            }
+          } else if (kind === 'rect') {
+            ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+          } else if (kind === 'circle') {
+            const rx = Math.abs(x2 - x1) * 0.5;
+            const ry = Math.abs(y2 - y1) * 0.5;
+            const cx = (x1 + x2) * 0.5;
+            const cy = (y1 + y2) * 0.5;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (it.type === 'text') {
+          ctx.save();
+          ctx.fillStyle = it.color;
+          ctx.font = '500 16px "JetBrains Mono", monospace';
+          ctx.textBaseline = 'top';
+          ctx.fillText(it.text, it.x, it.y);
+          ctx.restore();
+        }
+      };
+
+      boardState.items.forEach(drawItem);
+      if (boardState.activeItem) drawItem(boardState.activeItem);
+
+      ctx.restore();
+    }
+
+    function eraseAtPoint(x, y, radius = 20) {
+      const before = boardState.items.length;
+      boardState.items = boardState.items.filter((it) => {
+        if (it.type === 'stroke') {
+          return !it.points.some((p) => Math.hypot(p.x - x, p.y - y) <= radius);
+        }
+        if (it.type === 'text') {
+          return Math.hypot(it.x - x, it.y - y) > radius + 12;
+        }
+        if (it.type === 'shape') {
+          const cx = (it.x1 + it.x2) * 0.5;
+          const cy = (it.y1 + it.y2) * 0.5;
+          return Math.hypot(cx - x, cy - y) > radius + 14;
+        }
+        return true;
+      });
+      if (boardState.items.length !== before) renderBoard();
+    }
+
+    function closeMenus() {
+      rmbMenuEl.classList.remove('open');
+      rmbBoxEl.style.display = 'none';
+      dblPickerEl.classList.remove('open');
+    }
+
+    // Suppress native context menu on board
+    boardCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Double-click LMB opens compact floating tool picker near cursor
+    boardCanvas.addEventListener('dblclick', (e) => {
+      if (e.button !== 0) return;
+      rmbMenuEl.classList.remove('open');
+      const pw = 268, ph = 188;
+      const left = Math.min(window.innerWidth - pw - 10, Math.max(10, e.clientX - pw * 0.5));
+      const top = Math.min(window.innerHeight - ph - 10, Math.max(10, e.clientY - 20));
+      dblPickerEl.style.left = `${left}px`;
+      dblPickerEl.style.top = `${top}px`;
+      dblPickerEl.classList.add('open');
+    });
+
+    boardCanvas.addEventListener('pointerdown', (e) => {
+      // Close open menus on new click
+      if (e.button === 0) {
+        dblPickerEl.classList.remove('open');
+        rmbMenuEl.classList.remove('open');
+      }
+
+      // Right Mouse Button (RMB): drag selection box for spawning graph card
+      if (e.button === 2) {
+        dblPickerEl.classList.remove('open');
+        rmbMenuEl.classList.remove('open');
+        boardState.rmbDown = true;
+        boardState.rmbStart = { x: e.clientX, y: e.clientY };
+        boardState.rmbRect = { left: e.clientX, top: e.clientY, width: 0, height: 0 };
+        rmbBoxEl.style.left = `${e.clientX}px`;
+        rmbBoxEl.style.top = `${e.clientY}px`;
+        rmbBoxEl.style.width = '0px';
+        rmbBoxEl.style.height = '0px';
+        rmbBoxEl.style.display = 'block';
+        boardCanvas.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      if (e.button !== 0) return;
+
+      // Text tool: place inline note input
+      if (boardState.tool === 'text') {
+        boardState.textPos = { x: e.clientX, y: e.clientY };
+        textNoteInput.style.left = `${e.clientX}px`;
+        textNoteInput.style.top = `${e.clientY}px`;
+        textNoteInput.style.color = boardState.color;
+        textNoteInput.value = '';
+        textNoteInput.style.display = 'block';
+        setTimeout(() => textNoteInput.focus(), 10);
+        return;
+      }
+
+      boardCanvas.setPointerCapture(e.pointerId);
+      boardState.lmbDown = true;
+
+      if (boardState.tool === 'eraser') {
+        pushUndo();
+        eraseAtPoint(e.clientX, e.clientY, Math.max(18, boardState.size * 6));
+        return;
+      }
+
+      if (boardState.tool === 'chalk' || boardState.tool === 'pen') {
+        pushUndo();
+        boardState.activeItem = {
+          type: 'stroke',
+          color: boardState.color,
+          size: boardState.tool === 'chalk' ? boardState.size * 1.15 : boardState.size * 0.85,
+          isChalk: boardState.tool === 'chalk',
+          points: [{ x: e.clientX, y: e.clientY }]
+        };
+      } else if (['line', 'arrow', 'rect', 'circle'].includes(boardState.tool)) {
+        pushUndo();
+        boardState.activeItem = {
+          type: 'shape',
+          kind: boardState.tool,
+          color: boardState.color,
+          size: boardState.size,
+          x1: e.clientX,
+          y1: e.clientY,
+          x2: e.clientX,
+          y2: e.clientY
+        };
+      }
+    });
+
+    boardCanvas.addEventListener('pointermove', (e) => {
+      if (boardState.rmbDown && boardState.rmbStart) {
+        const x1 = Math.min(boardState.rmbStart.x, e.clientX);
+        const y1 = Math.min(boardState.rmbStart.y, e.clientY);
+        const w = Math.abs(e.clientX - boardState.rmbStart.x);
+        const h = Math.abs(e.clientY - boardState.rmbStart.y);
+        boardState.rmbRect = { left: x1, top: y1, width: w, height: h };
+        rmbBoxEl.style.left = `${x1}px`;
+        rmbBoxEl.style.top = `${y1}px`;
+        rmbBoxEl.style.width = `${w}px`;
+        rmbBoxEl.style.height = `${h}px`;
+        return;
+      }
+
+      if (!boardState.lmbDown) return;
+
+      if (boardState.tool === 'eraser') {
+        eraseAtPoint(e.clientX, e.clientY, Math.max(18, boardState.size * 6));
+        return;
+      }
+
+      if (!boardState.activeItem) return;
+
+      if (boardState.activeItem.type === 'stroke') {
+        const pts = boardState.activeItem.points;
+        const last = pts[pts.length - 1];
+        if (Math.hypot(e.clientX - last.x, e.clientY - last.y) >= 1.5) {
+          pts.push({ x: e.clientX, y: e.clientY });
+          renderBoard();
+        }
+      } else if (boardState.activeItem.type === 'shape') {
+        boardState.activeItem.x2 = e.clientX;
+        boardState.activeItem.y2 = e.clientY;
+        renderBoard();
+      }
+    });
+
+    function finishPointer(e) {
+      if (boardState.rmbDown) {
+        boardState.rmbDown = false;
+        rmbBoxEl.style.display = 'none';
+        const rect = boardState.rmbRect || {
+          left: e.clientX,
+          top: e.clientY,
+          width: 0,
+          height: 0
+        };
+
+        // Find strokes inside or near selected RMB region
+        const pad = 28;
+        const selStrokes = boardState.items.filter((it) => {
+          if (it.type !== 'stroke') return false;
+          if (rect.width < 12 && rect.height < 12) {
+            return it.points.some((p) => Math.hypot(p.x - e.clientX, p.y - e.clientY) < 60);
+          }
+          return it.points.some(
+            (p) =>
+              p.x >= rect.left - pad &&
+              p.x <= rect.left + rect.width + pad &&
+              p.y >= rect.top - pad &&
+              p.y <= rect.top + rect.height + pad
+          );
+        });
+
+        boardState._lastSelStrokes = selStrokes;
+        const guessed = selStrokes.length > 0 ? recognizeStrokesFormula(selStrokes) : 'x + 2';
+        boardState._lastGuessedFormula = guessed;
+        rmbOcrPreview.textContent = `Формула: y = ${guessed}`;
+
+        const spawnX = rect.width > 12 ? rect.left + rect.width + 8 : e.clientX;
+        const spawnY = rect.height > 12 ? rect.top : e.clientY;
+        boardState._lastSpawnPos = {
+          x: Math.min(window.innerWidth - 292, Math.max(12, spawnX)),
+          y: Math.min(window.innerHeight - 292, Math.max(12, spawnY))
+        };
+
+        const mw = 204, mh = 112;
+        rmbMenuEl.style.left = `${Math.min(window.innerWidth - mw - 10, Math.max(10, e.clientX))}px`;
+        rmbMenuEl.style.top = `${Math.min(window.innerHeight - mh - 10, Math.max(10, e.clientY))}px`;
+        rmbMenuEl.classList.add('open');
+        return;
+      }
+
+      if (!boardState.lmbDown) return;
+      boardState.lmbDown = false;
+
+      if (boardState.activeItem) {
+        if (boardState.activeItem.type === 'stroke' && boardState.activeItem.points.length >= 2) {
+          boardState.items.push(boardState.activeItem);
+        } else if (boardState.activeItem.type === 'shape') {
+          const dist = Math.hypot(
+            boardState.activeItem.x2 - boardState.activeItem.x1,
+            boardState.activeItem.y2 - boardState.activeItem.y1
+          );
+          if (dist > 4) boardState.items.push(boardState.activeItem);
+        }
+        boardState.activeItem = null;
+        renderBoard();
+      }
+    }
+
+    boardCanvas.addEventListener('pointerup', finishPointer);
+    boardCanvas.addEventListener('pointercancel', finishPointer);
+
+    // Inline text note commit
+    function commitTextNote() {
+      const txt = textNoteInput.value.trim();
+      textNoteInput.style.display = 'none';
+      if (txt && boardState.textPos) {
+        pushUndo();
+        boardState.items.push({
+          type: 'text',
+          text: txt,
+          x: boardState.textPos.x,
+          y: boardState.textPos.y,
+          color: boardState.color
+        });
+        renderBoard();
+      }
+      boardState.textPos = null;
+    }
+
+    textNoteInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') commitTextNote();
+      if (e.key === 'Escape') {
+        textNoteInput.style.display = 'none';
+        boardState.textPos = null;
+      }
+    });
+    textNoteInput.addEventListener('blur', commitTextNote);
+
+    /**
+     * ============================================================================
+     * 4. INDEPENDENT DRAGGABLE & RESIZABLE GRAPH CARDS
+     * Each card has its own compiled function, parameters, pan/zoom canvas,
+     * drag header, and resize handle — completely independent from other cards.
+     * ============================================================================
+     */
+    let cardCounter = 0;
+    let topZ = 20;
+    const graphCards = [];
+
+    function createGraphCard(initialExpr = 'x + 2', spawnPos = null, focusInput = false) {
+      cardCounter++;
+      const id = cardCounter;
+      const cardEl = document.createElement('div');
+      cardEl.className = 'graph-card focused';
+      cardEl.style.zIndex = String(++topZ);
+
+      const cascade = ((id - 1) % 6) * 24;
+      const startX = spawnPos ? spawnPos.x : Math.min(window.innerWidth - 296, 90 + cascade);
+      const startY = spawnPos ? spawnPos.y : Math.min(window.innerHeight - 296, 70 + cascade);
+      cardEl.style.left = `${startX}px`;
+      cardEl.style.top = `${startY}px`;
+
+      cardEl.innerHTML = `
+        <div class="graph-header">
+          <span class="graph-title">График #${id}</span>
+          <div class="graph-head-btns">
+            <button class="g-icon-btn g-reset" title="Центрировать">⌖</button>
+            <button class="g-icon-btn close" title="Закрыть">×</button>
+          </div>
+        </div>
+        <div class="graph-formula-bar">
+          <span class="graph-fx-lbl">f(x)=</span>
+          <input type="text" class="graph-formula-input" value="${initialExpr}" placeholder="x^2 - 3, sin(x), a*x+b..." />
+        </div>
+        <div class="graph-params"></div>
+        <div class="graph-canvas-wrap">
+          <canvas></canvas>
+          <div class="graph-resize" title="Потяните для изменения размера"></div>
+        </div>
+      `;
+
+      overlayLayer.appendChild(cardEl);
+
+      const headerEl = cardEl.querySelector('.graph-header');
+      const closeBtn = cardEl.querySelector('.close');
+      const resetBtn = cardEl.querySelector('.g-reset');
+      const formulaInput = cardEl.querySelector('.graph-formula-input');
+      const paramsEl = cardEl.querySelector('.graph-params');
+      const gCanvas = cardEl.querySelector('canvas');
+      const gCtx = gCanvas.getContext('2d');
+      const resizeHandle = cardEl.querySelector('.graph-resize');
+
+      const cardState = {
+        el: cardEl,
+        expr: initialExpr,
+        fn: null,
+        params: [],
+        paramVals: {},
+        centerX: 0,
+        centerY: 0,
+        scale: 34,
+        dpr: Math.min(window.devicePixelRatio || 1, 2)
+      };
+
+      const bringToFront = () => {
+        topZ++;
+        cardEl.style.zIndex = String(topZ);
+        graphCards.forEach((c) => c.el.classList.toggle('focused', c === cardState));
+      };
+
+      cardEl.addEventListener('pointerdown', bringToFront);
+
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = graphCards.indexOf(cardState);
+        if (idx !== -1) graphCards.splice(idx, 1);
+        cardEl.remove();
+      });
+
+      resetBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cardState.centerX = 0;
+        cardState.centerY = 0;
+        cardState.scale = 34;
+        renderSingleGraph(cardState, gCanvas, gCtx);
+      });
+
+      const rebuildParams = () => {
+        paramsEl.innerHTML = '';
+        if (cardState.params.length === 0) {
+          paramsEl.classList.remove('has-params');
+          return;
+        }
+        paramsEl.classList.add('has-params');
+        cardState.params.forEach((p) => {
+          if (cardState.paramVals[p] === undefined) cardState.paramVals[p] = 1;
+          const row = document.createElement('div');
+          row.className = 'g-param-row';
+          const lbl = document.createElement('span');
+          lbl.textContent = `${p}=${cardState.paramVals[p].toFixed(1)}`;
+          const sl = document.createElement('input');
+          sl.type = 'range';
+          sl.min = '-5';
+          sl.max = '5';
+          sl.step = '0.1';
+          sl.value = cardState.paramVals[p];
+          sl.addEventListener('input', () => {
+            cardState.paramVals[p] = parseFloat(sl.value);
+            lbl.textContent = `${p}=${cardState.paramVals[p].toFixed(1)}`;
+            renderSingleGraph(cardState, gCanvas, gCtx);
+          });
+          row.appendChild(lbl);
+          row.appendChild(sl);
+          paramsEl.appendChild(row);
+        });
+      };
+
+      const applyFormula = () => {
+        cardState.expr = formulaInput.value;
+        const res = compileFunction(cardState.expr);
+        if (res.error) {
+          cardState.fn = null;
+          formulaInput.classList.add('err');
+        } else {
+          cardState.fn = res.fn;
+          cardState.params = res.params;
+          formulaInput.classList.remove('err');
+          rebuildParams();
+        }
+        renderSingleGraph(cardState, gCanvas, gCtx);
+      };
+
+      formulaInput.addEventListener('input', applyFormula);
+
+      // Drag card by its header
+      let dragCardStart = null;
+      headerEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        e.stopPropagation();
+        bringToFront();
+        headerEl.setPointerCapture(e.pointerId);
+        const r = cardEl.getBoundingClientRect();
+        dragCardStart = { px: e.clientX, py: e.clientY, left: r.left, top: r.top };
+      });
+      headerEl.addEventListener('pointermove', (e) => {
+        if (!dragCardStart) return;
+        const nx = Math.min(window.innerWidth - 120, Math.max(0, dragCardStart.left + (e.clientX - dragCardStart.px)));
+        const ny = Math.min(window.innerHeight - 60, Math.max(0, dragCardStart.top + (e.clientY - dragCardStart.py)));
+        cardEl.style.left = `${nx}px`;
+        cardEl.style.top = `${ny}px`;
+      });
+      const stopCardDrag = () => { dragCardStart = null; };
+      headerEl.addEventListener('pointerup', stopCardDrag);
+      headerEl.addEventListener('pointercancel', stopCardDrag);
+
+      // Resize card by bottom-right handle
+      let resizeStart = null;
+      resizeHandle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        bringToFront();
+        resizeHandle.setPointerCapture(e.pointerId);
+        const r = cardEl.getBoundingClientRect();
+        resizeStart = { px: e.clientX, py: e.clientY, w: r.width, h: r.height };
+      });
+      resizeHandle.addEventListener('pointermove', (e) => {
+        if (!resizeStart) return;
+        const nw = Math.max(200, resizeStart.w + (e.clientX - resizeStart.px));
+        const nh = Math.max(190, resizeStart.h + (e.clientY - resizeStart.py));
+        cardEl.style.width = `${nw}px`;
+        cardEl.style.height = `${nh}px`;
+        renderSingleGraph(cardState, gCanvas, gCtx);
+      });
+      const stopResize = () => { resizeStart = null; };
+      resizeHandle.addEventListener('pointerup', stopResize);
+      resizeHandle.addEventListener('pointercancel', stopResize);
+
+      // Pan & Zoom inside the card's own graph canvas
+      let panStart = null;
+      gCanvas.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        bringToFront();
+        gCanvas.setPointerCapture(e.pointerId);
+        panStart = { px: e.clientX, py: e.clientY, cx: cardState.centerX, cy: cardState.centerY };
+      });
+      gCanvas.addEventListener('pointermove', (e) => {
+        if (!panStart) return;
+        cardState.centerX = panStart.cx - (e.clientX - panStart.px) / cardState.scale;
+        cardState.centerY = panStart.cy + (e.clientY - panStart.py) / cardState.scale;
+        renderSingleGraph(cardState, gCanvas, gCtx);
+      });
+      const stopPan = () => { panStart = null; };
+      gCanvas.addEventListener('pointerup', stopPan);
+      gCanvas.addEventListener('pointercancel', stopPan);
+
+      gCanvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const factor = e.deltaY < 0 ? 1.15 : 0.86;
+        cardState.scale = Math.max(6, Math.min(400, cardState.scale * factor));
+        renderSingleGraph(cardState, gCanvas, gCtx);
+      }, { passive: false });
+
+      cardState.redraw = () => renderSingleGraph(cardState, gCanvas, gCtx);
+      graphCards.push(cardState);
+
+      applyFormula();
+      if (focusInput) {
+        setTimeout(() => {
+          formulaInput.focus();
+          formulaInput.select();
+        }, 20);
+      }
+      return cardState;
+    }
+
+    function renderSingleGraph(state, canvas, ctx) {
+      const wrap = canvas.parentElement;
+      const rect = wrap.getBoundingClientRect();
+      const w = Math.max(10, Math.floor(rect.width));
+      const h = Math.max(10, Math.floor(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = '#0a0c10';
+      ctx.fillRect(0, 0, w, h);
+
+      const toSX = (mx) => w * 0.5 + (mx - state.centerX) * state.scale;
+      const toSY = (my) => h * 0.5 - (my - state.centerY) * state.scale;
+      const toMX = (sx) => state.centerX + (sx - w * 0.5) / state.scale;
+
+      // Grid
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = 1;
+      const minX = Math.floor(toMX(0));
+      const maxX = Math.ceil(toMX(w));
+      for (let gx = minX; gx <= maxX; gx++) {
+        const sx = toSX(gx);
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, h);
+        ctx.stroke();
+      }
+      const ox = toSX(0);
+      const oy = toSY(0);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(0, oy);
+      ctx.lineTo(w, oy);
+      ctx.moveTo(ox, 0);
+      ctx.lineTo(ox, h);
+      ctx.stroke();
+
+      // Curve
+      if (state.fn) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        let down = false;
+        let prevY = null;
+        for (let sx = 0; sx <= w; sx += 1.5) {
+          const mx = toMX(sx);
+          const my = state.fn(mx, state.paramVals);
+          if (!Number.isFinite(my) || Math.abs(my) > 1e5) {
+            down = false;
+            prevY = null;
+            continue;
+          }
+          const sy = toSY(my);
+          if (prevY !== null && Math.abs(sy - prevY) > h * 0.75) down = false;
+          if (!down) {
+            ctx.moveTo(sx, sy);
+            down = true;
+          } else {
+            ctx.lineTo(sx, sy);
+          }
+          prevY = sy;
+        }
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * ============================================================================
+     * 5. MENU ACTIONS & HOTKEYS
+     * ============================================================================
+     */
+    document.getElementById('ctx-plot-graph').addEventListener('click', () => {
+      const expr = boardState._lastGuessedFormula || 'x + 2';
+      createGraphCard(expr, boardState._lastSpawnPos, false);
+      rmbMenuEl.classList.remove('open');
+    });
+
+    document.getElementById('ctx-edit-formula').addEventListener('click', () => {
+      const expr = boardState._lastGuessedFormula || 'x';
+      createGraphCard(expr, boardState._lastSpawnPos, true);
+      rmbMenuEl.classList.remove('open');
+    });
+
+    document.getElementById('ctx-delete-strokes').addEventListener('click', () => {
+      const sel = boardState._lastSelStrokes || [];
+      if (sel.length > 0) {
+        pushUndo();
+        const rem = new Set(sel);
+        boardState.items = boardState.items.filter((it) => !rem.has(it));
+        renderBoard();
+      }
+      rmbMenuEl.classList.remove('open');
+    });
+
+    document.getElementById('picker-close').addEventListener('click', () => {
+      dblPickerEl.classList.remove('open');
+    });
+
+    document.querySelectorAll('.p-tool-btn[data-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setActiveTool(btn.dataset.tool);
+        dblPickerEl.classList.remove('open');
+      });
+    });
+
+    document.getElementById('picker-spawn-graph').addEventListener('click', () => {
+      dblPickerEl.classList.remove('open');
+      createGraphCard('x + 2', null, true);
+    });
+
+    document.querySelectorAll('.swatch-btn').forEach((sw) => {
+      sw.addEventListener('click', () => {
+        document.querySelectorAll('.swatch-btn').forEach((s) => s.classList.remove('active'));
+        sw.classList.add('active');
+        boardState.color = sw.dataset.col;
+      });
+    });
+
+    document.getElementById('picker-size').addEventListener('input', (e) => {
+      boardState.size = parseFloat(e.target.value);
+    });
+
+    document.getElementById('picker-undo').addEventListener('click', () => {
+      undoBoard();
+      dblPickerEl.classList.remove('open');
+    });
+
+    document.getElementById('picker-grid').addEventListener('click', () => {
+      boardState.showGrid = !boardState.showGrid;
+      renderBoard();
+      dblPickerEl.classList.remove('open');
+    });
+
+    document.getElementById('picker-clear').addEventListener('click', () => {
+      pushUndo();
+      boardState.items = [];
+      renderBoard();
+      dblPickerEl.classList.remove('open');
+    });
+
+    document.getElementById('pill-new-graph').addEventListener('click', () => {
+      createGraphCard('x + 2', null, true);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redoBoard();
+        else undoBoard();
+        return;
+      }
+      if (e.key === '1') setActiveTool('chalk');
+      if (e.key === '2') setActiveTool('pen');
+      if (e.key === '3') setActiveTool('eraser');
+      if (e.key === 'Escape') closeMenus();
+    });
+
+    window.addEventListener('resize', () => {
+      resizeBoard();
+      graphCards.forEach((c) => c.redraw && c.redraw());
+    });
+
+    resizeBoard();
+    updatePill();
+  </script>
+</body>
+</html>
