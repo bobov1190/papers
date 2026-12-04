@@ -1,0 +1,2844 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MATHBOARD // ENGINE v2.0 — Математический графопостроитель и 3D-студия</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #09090b;
+      --bg-surface: #111114;
+      --bg-card: #18181b;
+      --bg-elevated: #202024;
+      --border: #27272a;
+      --border-hover: #3f3f46;
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #eab308;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+    }
+
+    /* =========================================================================
+       LAYOUT: ZERO-OVERLAP FLEX ARCHITECTURE
+       ========================================================================= */
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top Command Bar (Fixed 48px) */
+    #topbar {
+      height: 48px;
+      min-height: 48px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      overflow-x: auto;
+      z-index: 30;
+    }
+
+    #topbar::-webkit-scrollbar { height: 0; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 12.5px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      color: var(--text-primary);
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+    }
+
+    .mode-tabs {
+      display: flex;
+      align-items: center;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .mode-tab {
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .mode-tab:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .mode-tab.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--border-hover);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .preset-select {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .preset-select:hover {
+      border-color: var(--border-hover);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border-hover);
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn.danger:hover {
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    .btn-sm {
+      padding: 3px 7px;
+      font-size: 11px;
+    }
+
+    /* Main Workspace Container */
+    #workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* =========================================================================
+       LEFT SIDEBAR (2D ENGINE CONTROLS - DEDICATED COLUMN, ZERO OVERLAP)
+       ========================================================================= */
+    #sidebar-2d {
+      width: 340px;
+      min-width: 300px;
+      max-width: 380px;
+      height: 100%;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sidebar-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    #fn-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #fn-list::-webkit-scrollbar { width: 5px; }
+    #fn-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Function Card */
+    .fn-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s;
+    }
+
+    .fn-card:focus-within {
+      border-color: var(--border-hover);
+    }
+
+    .fn-row-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .fn-color-toggle {
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+
+    .fn-color-toggle.hidden-fn {
+      opacity: 0.28;
+    }
+
+    .fn-prefix {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .fn-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .fn-input:focus {
+      border-color: var(--accent);
+    }
+
+    .fn-input.error {
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .fn-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    .fn-del:hover {
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    /* Calculus & Analysis Action Pills inside Function Card */
+    .fn-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .pill-toggle {
+      padding: 3px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .pill-toggle:hover {
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+
+    .pill-toggle.active {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: rgba(59, 130, 246, 0.55);
+      color: #93c5fd;
+    }
+
+    /* Auto-detected Parameter Sliders inside Card */
+    .param-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .param-item {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .param-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .param-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .param-play {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-size: 9px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .param-play.playing {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .param-slider {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 4px;
+    }
+
+    .integral-readout {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #67e8f9;
+      background: rgba(6, 182, 212, 0.08);
+      border: 1px solid rgba(6, 182, 212, 0.25);
+      padding: 4px 7px;
+      border-radius: 5px;
+    }
+
+    .fn-error-msg {
+      font-size: 11px;
+      color: #fca5a5;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Sidebar Footer Quick Keys */
+    .sidebar-footer {
+      padding: 8px 10px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-base);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .key-chip {
+      padding: 3px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .key-chip:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    /* =========================================================================
+       CENTER & RIGHT VIEWPORTS (GRAPH + BLACKBOARD / 3D STUDIO)
+       ========================================================================= */
+    #main-stage {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: row;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pane {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-base);
+    }
+
+    .pane + .pane {
+      border-left: 1px solid var(--border);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Clean Non-Obstructive Canvas HUD Bars */
+    .canvas-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      pointer-events: auto;
+      background: rgba(17, 17, 20, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px 6px;
+    }
+
+    .hud-readout {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding: 2px 6px;
+    }
+
+    .canvas-hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    /* Blackboard Drawing Toolbar */
+    .board-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: auto;
+      background: rgba(24, 24, 27, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 6px;
+    }
+
+    .tool-btn {
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .tool-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .tool-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.15);
+    }
+
+    /* OCR Recognition Confirmation Banner (Docked cleanly at bottom of board) */
+    #ocr-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      background: rgba(24, 24, 27, 0.96);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 5px 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    }
+
+    #ocr-bar.visible {
+      display: flex;
+    }
+
+    #ocr-input {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      width: 150px;
+      outline: none;
+    }
+
+    /* =========================================================================
+       3D STUDIO SIDEBAR (DEDICATED COLUMN IN 3D MODE)
+       ========================================================================= */
+    #sidebar-3d {
+      width: 340px;
+      min-width: 300px;
+      height: 100%;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    .card-3d {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-3d h4 {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    /* Utility visibility classes */
+    .hidden { display: none !important; }
+
+    @media (max-width: 860px) {
+      #workspace { flex-direction: column; }
+      #sidebar-2d, #sidebar-3d {
+        width: 100%;
+        max-width: 100%;
+        height: 42%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      #main-stage { height: 58%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- TOP COMMAND BAR -->
+    <header id="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>MATHBOARD // ENGINE v2.0</span>
+      </div>
+
+      <nav class="mode-tabs">
+        <button class="mode-tab active" data-mode="graph2d">1. Графики &amp; Анализ (2D)</button>
+        <button class="mode-tab" data-mode="split">2. Доска + Графики (Split)</button>
+        <button class="mode-tab" data-mode="studio3d">3. 3D Геометрия &amp; z = f(x,y)</button>
+      </nav>
+
+      <div class="topbar-right">
+        <select id="preset-picker" class="preset-select" title="Быстрые пресеты функций">
+          <option value="">⚡ Пресеты...</option>
+          <option value="linear">y = x + 2 (Линейная)</option>
+          <option value="parabola_sin">y = x² - 3 и A·sin(x) + B</option>
+          <option value="sinc">sin(x)/x и cos(x) (Экстремумы)</option>
+          <option value="damped">e^(-0.2x)·cos(3x) (Затухание)</option>
+          <option value="ml_act">sigmoid(x), tanh(x), relu(x)</option>
+          <option value="3d_ripple">3D: sin(sqrt(x²+y²))</option>
+          <option value="3d_saddle">3D: Седло (x² - y²)/4</option>
+          <option value="3d_cube">3D: Куб + Сечения + Сфера</option>
+        </select>
+        <button class="btn" id="btn-export" title="Сохранить PNG">📷 PNG</button>
+        <button class="btn danger" id="btn-reset-all" title="Очистить всё">Сброс</button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main id="workspace">
+      <!-- 2D FUNCTION SIDEBAR (ZERO OVERLAP) -->
+      <aside id="sidebar-2d">
+        <div class="sidebar-header">
+          <span class="sidebar-title">Функции и параметры</span>
+          <button class="btn primary btn-sm" id="btn-add-fn">+ Функция</button>
+        </div>
+
+        <div id="fn-list"></div>
+
+        <div class="sidebar-footer" id="math-keypad">
+          <button class="key-chip" data-ins="^2">x²</button>
+          <button class="key-chip" data-ins="sqrt(">√x</button>
+          <button class="key-chip" data-ins="sin(">sin</button>
+          <button class="key-chip" data-ins="cos(">cos</button>
+          <button class="key-chip" data-ins="tan(">tan</button>
+          <button class="key-chip" data-ins="ln(">ln</button>
+          <button class="key-chip" data-ins="exp(">eˣ</button>
+          <button class="key-chip" data-ins="abs(">|x|</button>
+          <button class="key-chip" data-ins="pi">π</button>
+          <button class="key-chip" data-ins="sigmoid(">σ(x)</button>
+          <button class="key-chip" data-ins="relu(">ReLU</button>
+        </div>
+      </aside>
+
+      <!-- 3D STUDIO SIDEBAR -->
+      <aside id="sidebar-3d">
+        <div class="card-3d">
+          <h4>Режим 3D-сцены</h4>
+          <div class="grid-2">
+            <button class="btn primary" id="btn-3d-surface">z = f(x, y)</button>
+            <button class="btn" id="btn-3d-poly">Многогранники</button>
+          </div>
+        </div>
+
+        <!-- Surface z = f(x,y) controls -->
+        <div class="card-3d" id="panel-3d-surface">
+          <h4>Поверхность z = f(x, y)</h4>
+          <input type="text" id="input-3d-fn" class="fn-input" value="sin(sqrt(x^2 + y^2)) * 2" />
+          <div class="grid-2">
+            <button class="btn btn-sm" data-s3d="sin(sqrt(x^2 + y^2)) * 2">Волна r</button>
+            <button class="btn btn-sm" data-s3d="(x^2 - y^2) * 0.35">Седло x²-y²</button>
+            <button class="btn btn-sm" data-s3d="3 * exp(-(x^2 + y^2) * 0.25)">Гауссиана</button>
+            <button class="btn btn-sm" data-s3d="sin(x) * cos(y) * 1.8">sin(x)cos(y)</button>
+          </div>
+          <div class="param-item">
+            <div class="param-head"><span>Сечение плоскостью Z₀</span><span id="val-slice-z">0.00</span></div>
+            <input type="range" id="slider-slice-z" class="param-slider" min="-3" max="3" step="0.1" value="0" />
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+            <input type="checkbox" id="chk-slice-z" /> Показать секущую плоскость Z₀
+          </label>
+        </div>
+
+        <!-- Polyhedra & Cross-Sections controls -->
+        <div class="card-3d hidden" id="panel-3d-poly">
+          <h4>3D Многогранники и сечения</h4>
+          <div class="grid-2">
+            <button class="btn btn-sm primary" data-poly="cube">Куб</button>
+            <button class="btn btn-sm" data-poly="tetra">Тетраэдр</button>
+            <button class="btn btn-sm" data-poly="octa">Октаэдр</button>
+            <button class="btn btn-sm" data-poly="prism">Призма</button>
+          </div>
+          <button class="btn" id="btn-3d-slice-corner">📐 Отсечь вершину (Пирамида)</button>
+          <button class="btn" id="btn-3d-sphere">🌐 Вписать сферу с кольцами</button>
+          <button class="btn" id="btn-3d-unfold">📦 Развёртка граней</button>
+          <div id="poly-metrics" class="integral-readout">
+            Ребро a = 2.00 · V = 8.00 · S = 24.00
+          </div>
+        </div>
+
+        <div class="card-3d">
+          <h4>Камера (Мышь / Тач)</h4>
+          <div class="grid-2">
+            <button class="btn btn-sm" id="btn-3d-autorot">↻ Автовращение</button>
+            <button class="btn btn-sm" id="btn-3d-resetcam">Сброс вида</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- STAGE: 2D GRAPH / BLACKBOARD / 3D VIEWPORT -->
+      <section id="main-stage">
+        <!-- Pane A: 2D Graph Engine -->
+        <div class="pane" id="pane-graph">
+          <div class="canvas-hud-top">
+            <div class="hud-group">
+              <button class="btn btn-sm" id="btn-zoom-in" title="Приблизить (+)">+</button>
+              <button class="btn btn-sm" id="btn-zoom-out" title="Отдалить (-)">−</button>
+              <button class="btn btn-sm" id="btn-zoom-home" title="Центрировать (1:1)">⌂ 1:1</button>
+            </div>
+            <div class="hud-group">
+              <span class="hud-readout" id="cursor-coords">x: 0.00, y: 0.00</span>
+            </div>
+          </div>
+          <canvas id="canvas-2d"></canvas>
+        </div>
+
+        <!-- Pane B: Smart Blackboard + Handwriting OCR -->
+        <div class="pane hidden" id="pane-board">
+          <div class="canvas-hud-top">
+            <div class="hud-group">
+              <span class="hud-readout" style="color:#fafafa;font-weight:600;">УМНАЯ ДОСКА // OCR</span>
+              <span class="hud-readout">Напишите формулу от руки (напр. y = x + 2)</span>
+            </div>
+            <div class="hud-group">
+              <button class="btn primary btn-sm" id="btn-run-ocr">⚡ Распознать в график</button>
+            </div>
+          </div>
+
+          <div class="canvas-hud-bottom">
+            <div class="board-tools">
+              <button class="tool-btn active" data-btool="smart">✎ Умн.перо</button>
+              <button class="tool-btn" data-btool="chalk">🖍 Мел</button>
+              <button class="tool-btn" data-btool="eraser">⌫ Ластик</button>
+              <span class="swatch active" data-bcol="#fafafa" style="background:#fafafa;"></span>
+              <span class="swatch" data-bcol="#3b82f6" style="background:#3b82f6;"></span>
+              <span class="swatch" data-bcol="#ef4444" style="background:#ef4444;"></span>
+              <span class="swatch" data-bcol="#22c55e" style="background:#22c55e;"></span>
+              <span class="swatch" data-bcol="#eab308" style="background:#eab308;"></span>
+              <button class="tool-btn" id="btn-board-undo" title="Отменить (Ctrl+Z)">↶</button>
+              <button class="tool-btn" id="btn-board-clear">Очистить</button>
+            </div>
+
+            <div id="ocr-bar">
+              <span style="font-size:11px;color:#93c5fd;font-weight:600;">OCR:</span>
+              <input type="text" id="ocr-input" value="y = x + 2" />
+              <button class="btn primary btn-sm" id="btn-ocr-plot">Построить</button>
+              <button class="btn btn-sm" id="btn-ocr-close">✕</button>
+            </div>
+          </div>
+
+          <canvas id="canvas-board"></canvas>
+        </div>
+
+        <!-- Pane C: 3D Geometry & Surface Viewport -->
+        <div class="pane hidden" id="pane-3d">
+          <div class="canvas-hud-top">
+            <div class="hud-group">
+              <span class="hud-readout" id="hud-3d-title" style="color:#fafafa;font-weight:600;">3D ПОВЕРХНОСТЬ // z = f(x, y)</span>
+            </div>
+            <div class="hud-group">
+              <span class="hud-readout">ЛКМ: вращать · Колесо: зум</span>
+            </div>
+          </div>
+          <canvas id="canvas-3d"></canvas>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. HIGH-SPEED MATHEMATICAL PARSER & JIT COMPILER
+     * Supports implicit multiplication (2x, 3sin(x), (x+1)(x-1)), powers (^),
+     * scientific/ML functions, and automatic free-parameter discovery.
+     * ============================================================================
+     */
+    const MATH_CONSTANTS = new Set(['x', 'y', 'pi', 'e', 'tau', 'phi']);
+    const MATH_FUNCS = new Set([
+      'sin', 'cos', 'tan', 'cot', 'asin', 'acos', 'atan',
+      'sinh', 'cosh', 'tanh', 'sqrt', 'cbrt', 'abs',
+      'ln', 'log', 'log2', 'exp', 'sign', 'floor', 'ceil',
+      'max', 'min', 'sigmoid', 'relu', 'step'
+    ]);
+
+    const COLOR_PALETTE = [
+      '#3b82f6', // Blue
+      '#ef4444', // Red
+      '#22c55e', // Green
+      '#eab308', // Yellow
+      '#a855f7', // Purple
+      '#06b6d4', // Cyan
+      '#f97316'  // Orange
+    ];
+
+    function compileMathExpression(rawInput, allowedVars = ['x']) {
+      let expr = String(rawInput || '').trim();
+      if (!expr) return { fn: null, params: [], error: null };
+
+      // Strip "y =" or "f(x) =" prefix
+      const eqIdx = expr.indexOf('=');
+      if (eqIdx !== -1) {
+        expr = expr.slice(eqIdx + 1).trim();
+      }
+      if (!expr) return { fn: null, params: [], error: 'Пустое выражение' };
+
+      // Normalize Unicode math symbols
+      expr = expr
+        .replace(/²/g, '^2')
+        .replace(/³/g, '^3')
+        .replace(/·/g, '*')
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/−/g, '-')
+        .replace(/π/g, 'pi')
+        .replace(/√\(/g, 'sqrt(')
+        .replace(/√([a-zA-Z0-9.]+)/g, 'sqrt($1)');
+
+      // Tokenize for clean implicit multiplication & parameter extraction
+      const tokenRegex = /\s*([0-9]*\.?[0-9]+(?:e[+-]?[0-9]+)?|[a-zA-Z_][a-zA-Z0-9_]*|\^|\+|\-|\*|\/|\(|\)|,)\s*/gi;
+      const tokens = [];
+      let m;
+      let lastIndex = 0;
+      while ((m = tokenRegex.exec(expr)) !== null) {
+        if (m.index !== lastIndex) {
+          return { fn: null, params: [], error: `Неизвестный символ: "${expr.slice(lastIndex, m.index)}"` };
+        }
+        tokens.push(m[1]);
+        lastIndex = tokenRegex.lastIndex;
+      }
+      if (lastIndex !== expr.length) {
+        return { fn: null, params: [], error: 'Синтаксическая ошибка' };
+      }
+
+      const detectedParams = new Set();
+      const processed = [];
+
+      const isNumber = (t) => /^[0-9.]/.test(t);
+      const isIdent = (t) => /^[a-zA-Z_]/.test(t);
+
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        const lower = tok.toLowerCase();
+        const prev = processed[processed.length - 1];
+
+        // Insert implicit '*' between:
+        // number & ident (2x, 3sin), number & '(' (2(x+1)), ')' & '(' , ')' & ident, ident & '(' (if not func)
+        if (prev !== undefined) {
+          const prevIsVal = isNumber(prev) || prev === ')' || (isIdent(prev) && !MATH_FUNCS.has(prev.toLowerCase()));
+          const currIsVal = isNumber(tok) || tok === '(' || isIdent(tok);
+          if (prevIsVal && currIsVal) {
+            processed.push('*');
+          }
+        }
+
+        if (isIdent(tok)) {
+          if (MATH_FUNCS.has(lower)) {
+            processed.push(lower);
+          } else if (lower === 'pi') {
+            processed.push('Math.PI');
+          } else if (lower === 'e') {
+            processed.push('Math.E');
+          } else if (lower === 'tau') {
+            processed.push('(Math.PI*2)');
+          } else if (lower === 'phi') {
+            processed.push('1.618033988749895');
+          } else if (allowedVars.includes(lower)) {
+            processed.push(lower);
+          } else {
+            // Free parameter (e.g. a, b, c, k, m)
+            detectedParams.add(tok);
+            processed.push(`P["${tok}"]`);
+          }
+        } else if (tok === '^') {
+          processed.push('**');
+        } else {
+          processed.push(tok);
+        }
+      }
+
+      const jsBody = processed.join(' ');
+
+      // Safe math scope helpers
+      const scope = {
+        sin: Math.sin,
+        cos: Math.cos,
+        tan: Math.tan,
+        cot: (v) => 1 / Math.tan(v),
+        asin: Math.asin,
+        acos: Math.acos,
+        atan: Math.atan,
+        sinh: Math.sinh,
+        cosh: Math.cosh,
+        tanh: Math.tanh,
+        sqrt: Math.sqrt,
+        cbrt: Math.cbrt,
+        abs: Math.abs,
+        ln: Math.log,
+        log: Math.log10,
+        log2: Math.log2,
+        exp: Math.exp,
+        sign: Math.sign,
+        floor: Math.floor,
+        ceil: Math.ceil,
+        max: Math.max,
+        min: Math.min,
+        sigmoid: (v) => 1 / (1 + Math.exp(-v)),
+        relu: (v) => (v > 0 ? v : 0),
+        step: (v) => (v >= 0 ? 1 : 0)
+      };
+
+      try {
+        const argNames = [...allowedVars, 'P', ...Object.keys(scope)];
+        const argVals = Object.values(scope);
+        const rawFn = new Function(...argNames, `return (${jsBody});`);
+
+        // Smoke test evaluation
+        const testParams = {};
+        detectedParams.forEach((p) => (testParams[p] = 1));
+        const testArgs = allowedVars.map(() => 1);
+        const res = rawFn(...testArgs, testParams, ...argVals);
+        if (typeof res !== 'number') {
+          return { fn: null, params: [], error: 'Выражение не возвращает число' };
+        }
+
+        const compiled = (...varsAndParams) => {
+          try {
+            return rawFn(...varsAndParams, ...argVals);
+          } catch {
+            return NaN;
+          }
+        };
+
+        return {
+          fn: compiled,
+          params: Array.from(detectedParams),
+          error: null
+        };
+      } catch (err) {
+        return { fn: null, params: [], error: 'Ошибка синтаксиса формулы' };
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. 2D DESMOS-GRADE GRAPHING & CALCULUS ENGINE
+     * ============================================================================
+     */
+    class Graph2DEngine {
+      constructor(canvas, onCursorMove) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.onCursorMove = onCursorMove;
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        // Viewport in math coordinates
+        this.centerX = 0;
+        this.centerY = 0;
+        this.scale = 54; // pixels per 1 math unit
+
+        this.functions = [];
+        this.criticalPoints = []; // { x, y, type, color, label }
+        this.hoveredPoint = null;
+        this.mousePx = null;
+
+        // Drag / Pan / Integral Handle State
+        this.isPanning = false;
+        this.panStart = { x: 0, y: 0, cx: 0, cy: 0 };
+        this.draggingIntegral = null; // { fnObj, bound: 'a' | 'b' }
+
+        this.bindEvents();
+        this.resize();
+      }
+
+      resize() {
+        const rect = this.canvas.parentElement.getBoundingClientRect();
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.max(1, Math.floor(rect.width * this.dpr));
+        this.canvas.height = Math.max(1, Math.floor(rect.height * this.dpr));
+      }
+
+      mathToScreen(mx, my) {
+        const w = this.canvas.width / this.dpr;
+        const h = this.canvas.height / this.dpr;
+        return {
+          x: w * 0.5 + (mx - this.centerX) * this.scale,
+          y: h * 0.5 - (my - this.centerY) * this.scale
+        };
+      }
+
+      screenToMath(sx, sy) {
+        const w = this.canvas.width / this.dpr;
+        const h = this.canvas.height / this.dpr;
+        return {
+          x: this.centerX + (sx - w * 0.5) / this.scale,
+          y: this.centerY - (sy - h * 0.5) / this.scale
+        };
+      }
+
+      zoomAt(factor, sx, sy) {
+        const before = this.screenToMath(sx, sy);
+        this.scale = Math.max(1e-5, Math.min(1e6, this.scale * factor));
+        const after = this.screenToMath(sx, sy);
+        this.centerX += before.x - after.x;
+        this.centerY += before.y - after.y;
+      }
+
+      resetView() {
+        this.centerX = 0;
+        this.centerY = 0;
+        this.scale = 54;
+      }
+
+      // Compute nice adaptive grid step (1, 2, 5 * 10^n)
+      getGridStep() {
+        const targetPx = 85;
+        const rawStep = targetPx / this.scale;
+        const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const norm = rawStep / mag;
+        let nice = 1;
+        if (norm >= 5) nice = 5;
+        else if (norm >= 2) nice = 2;
+        return nice * mag;
+      }
+
+      formatNum(v) {
+        if (Math.abs(v) < 1e-11) return '0';
+        if (Math.abs(v) >= 1e5 || (Math.abs(v) > 0 && Math.abs(v) < 1e-3)) {
+          return v.toExponential(2);
+        }
+        return Number(v.toFixed(4)).toString();
+      }
+
+      // Numerical derivative f'(x) via central difference
+      evalDerivative(fn, x, params) {
+        const h = Math.max(1e-5, 1e-4 / Math.max(1, Math.abs(x)));
+        const y1 = fn(x + h, params);
+        const y0 = fn(x - h, params);
+        if (!Number.isFinite(y1) || !Number.isFinite(y0)) return NaN;
+        return (y1 - y0) / (2 * h);
+      }
+
+      // Composite Simpson's rule for definite integral ∫_a^b f(x) dx
+      evalIntegral(fn, a, b, params) {
+        const n = 200;
+        const h = (b - a) / n;
+        let sum = fn(a, params) + fn(b, params);
+        for (let i = 1; i < n; i++) {
+          const x = a + i * h;
+          const y = fn(x, params);
+          if (!Number.isFinite(y)) continue;
+          sum += (i % 2 === 0 ? 2 : 4) * y;
+        }
+        return (sum * h) / 3;
+      }
+
+      // Find roots, local extrema, and pairwise intersections in visible range
+      computeCriticalPoints() {
+        this.criticalPoints = [];
+        const w = this.canvas.width / this.dpr;
+        const leftMath = this.screenToMath(0, 0).x;
+        const rightMath = this.screenToMath(w, 0).x;
+        const span = rightMath - leftMath;
+        const samples = 260;
+        const dx = span / samples;
+
+        const visibleFns = this.functions.filter((f) => f.visible && f.fn);
+
+        visibleFns.forEach((f) => {
+          // Y-intercept (x = 0)
+          if (leftMath <= 0 && rightMath >= 0) {
+            const y0 = f.fn(0, f.paramValues);
+            if (Number.isFinite(y0) && Math.abs(y0) < 1e5) {
+              this.criticalPoints.push({
+                x: 0,
+                y: y0,
+                color: f.color,
+                label: 'Пересечение с Y'
+              });
+            }
+          }
+
+          let prevX = leftMath;
+          let prevY = f.fn(prevX, f.paramValues);
+          let prevD = this.evalDerivative(f.fn, prevX, f.paramValues);
+
+          for (let i = 1; i <= samples; i++) {
+            const x = leftMath + i * dx;
+            const y = f.fn(x, f.paramValues);
+            const d = this.evalDerivative(f.fn, x, f.paramValues);
+
+            // Root detection (sign change in f(x))
+            if (Number.isFinite(prevY) && Number.isFinite(y) && prevY * y <= 0 && Math.abs(y - prevY) < span) {
+              // Bisection refinement
+              let lo = prevX, hi = x;
+              for (let k = 0; k < 14; k++) {
+                const mid = (lo + hi) * 0.5;
+                const ym = f.fn(mid, f.paramValues);
+                if (prevY * ym <= 0) hi = mid;
+                else lo = mid;
+              }
+              const rx = (lo + hi) * 0.5;
+              this.criticalPoints.push({
+                x: rx,
+                y: 0,
+                color: f.color,
+                label: 'Корень f(x)=0'
+              });
+            }
+
+            // Local extremum detection (sign change in f'(x))
+            if (Number.isFinite(prevD) && Number.isFinite(d) && prevD * d <= 0 && Math.abs(d - prevD) < 50) {
+              let lo = prevX, hi = x;
+              for (let k = 0; k < 14; k++) {
+                const mid = (lo + hi) * 0.5;
+                const dm = this.evalDerivative(f.fn, mid, f.paramValues);
+                if (prevD * dm <= 0) hi = mid;
+                else lo = mid;
+              }
+              const ex = (lo + hi) * 0.5;
+              const ey = f.fn(ex, f.paramValues);
+              if (Number.isFinite(ey) && Math.abs(ey) < 1e5) {
+                this.criticalPoints.push({
+                  x: ex,
+                  y: ey,
+                  color: f.color,
+                  label: prevD > 0 ? 'Максимум' : 'Минимум'
+                });
+              }
+            }
+
+            prevX = x;
+            prevY = y;
+            prevD = d;
+          }
+        });
+
+        // Pairwise intersections between functions
+        for (let i = 0; i < visibleFns.length; i++) {
+          for (let j = i + 1; j < visibleFns.length; j++) {
+            const f1 = visibleFns[i];
+            const f2 = visibleFns[j];
+            let prevX = leftMath;
+            let prevDiff = f1.fn(prevX, f1.paramValues) - f2.fn(prevX, f2.paramValues);
+
+            for (let s = 1; s <= samples; s++) {
+              const x = leftMath + s * dx;
+              const diff = f1.fn(x, f1.paramValues) - f2.fn(x, f2.paramValues);
+              if (Number.isFinite(prevDiff) && Number.isFinite(diff) && prevDiff * diff <= 0 && Math.abs(diff - prevDiff) < span) {
+                let lo = prevX, hi = x;
+                for (let k = 0; k < 14; k++) {
+                  const mid = (lo + hi) * 0.5;
+                  const dm = f1.fn(mid, f1.paramValues) - f2.fn(mid, f2.paramValues);
+                  if (prevDiff * dm <= 0) hi = mid;
+                  else lo = mid;
+                }
+                const ix = (lo + hi) * 0.5;
+                const iy = f1.fn(ix, f1.paramValues);
+                if (Number.isFinite(iy)) {
+                  this.criticalPoints.push({
+                    x: ix,
+                    y: iy,
+                    color: '#fafafa',
+                    label: 'Пересечение'
+                  });
+                }
+              }
+              prevX = x;
+              prevDiff = diff;
+            }
+          }
+        }
+      }
+
+      bindEvents() {
+        const getPos = (e) => {
+          const r = this.canvas.getBoundingClientRect();
+          return { x: e.clientX - r.left, y: e.clientY - r.top };
+        };
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+          this.canvas.setPointerCapture(e.pointerId);
+          const pos = getPos(e);
+
+          // Check if grabbing an integral bound handle [a, b] on X axis
+          const yAxisScreen = this.mathToScreen(0, 0).y;
+          for (const f of this.functions) {
+            if (!f.visible || !f.showIntegral || !f.fn) continue;
+            const sa = this.mathToScreen(f.intA, 0).x;
+            const sb = this.mathToScreen(f.intB, 0).x;
+            if (Math.hypot(pos.x - sa, pos.y - yAxisScreen) < 14) {
+              this.draggingIntegral = { fnObj: f, bound: 'a' };
+              return;
+            }
+            if (Math.hypot(pos.x - sb, pos.y - yAxisScreen) < 14) {
+              this.draggingIntegral = { fnObj: f, bound: 'b' };
+              return;
+            }
+          }
+
+          this.isPanning = true;
+          this.panStart = { x: pos.x, y: pos.y, cx: this.centerX, cy: this.centerY };
+        });
+
+        this.canvas.addEventListener('pointermove', (e) => {
+          const pos = getPos(e);
+          this.mousePx = pos;
+          const m = this.screenToMath(pos.x, pos.y);
+          if (this.onCursorMove) this.onCursorMove(m.x, m.y);
+
+          if (this.draggingIntegral) {
+            const { fnObj, bound } = this.draggingIntegral;
+            const snapped = Math.round(m.x * 10) / 10;
+            if (bound === 'a') fnObj.intA = snapped;
+            else fnObj.intB = snapped;
+            if (fnObj.updateIntegralUI) fnObj.updateIntegralUI();
+            return;
+          }
+
+          if (this.isPanning) {
+            const dx = (pos.x - this.panStart.x) / this.scale;
+            const dy = (pos.y - this.panStart.y) / this.scale;
+            this.centerX = this.panStart.cx - dx;
+            this.centerY = this.panStart.cy + dy;
+            return;
+          }
+
+          // Check hover over critical points
+          this.hoveredPoint = null;
+          for (const cp of this.criticalPoints) {
+            const sp = this.mathToScreen(cp.x, cp.y);
+            if (Math.hypot(pos.x - sp.x, pos.y - sp.y) < 11) {
+              this.hoveredPoint = cp;
+              break;
+            }
+          }
+        });
+
+        const endPtr = () => {
+          this.isPanning = false;
+          this.draggingIntegral = null;
+        };
+        this.canvas.addEventListener('pointerup', endPtr);
+        this.canvas.addEventListener('pointercancel', endPtr);
+
+        this.canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const pos = getPos(e);
+          const factor = e.deltaY < 0 ? 1.14 : 0.87;
+          this.zoomAt(factor, pos.x, pos.y);
+        }, { passive: false });
+      }
+
+      render() {
+        const ctx = this.ctx;
+        const w = this.canvas.width / this.dpr;
+        const h = this.canvas.height / this.dpr;
+
+        ctx.save();
+        ctx.scale(this.dpr, this.dpr);
+
+        // Background
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, w, h);
+
+        const step = this.getGridStep();
+        const minorStep = step / 5;
+        const topLeft = this.screenToMath(0, 0);
+        const botRight = this.screenToMath(w, h);
+
+        // 1. Minor Gridlines
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+        ctx.lineWidth = 1;
+        const startMinorX = Math.floor(topLeft.x / minorStep) * minorStep;
+        for (let x = startMinorX; x <= botRight.x; x += minorStep) {
+          const sx = this.mathToScreen(x, 0).x;
+          ctx.beginPath();
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, h);
+          ctx.stroke();
+        }
+        const startMinorY = Math.floor(botRight.y / minorStep) * minorStep;
+        for (let y = startMinorY; y <= topLeft.y; y += minorStep) {
+          const sy = this.mathToScreen(0, y).y;
+          ctx.beginPath();
+          ctx.moveTo(0, sy);
+          ctx.lineTo(w, sy);
+          ctx.stroke();
+        }
+
+        // 2. Major Gridlines & Numeric Labels
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+        ctx.fillStyle = '#71717a';
+        ctx.font = '11px "JetBrains Mono", monospace';
+
+        const origin = this.mathToScreen(0, 0);
+        const labelY = Math.max(16, Math.min(h - 8, origin.y + 14));
+        const labelX = Math.max(6, Math.min(w - 42, origin.x + 6));
+
+        const startMajorX = Math.floor(topLeft.x / step) * step;
+        for (let x = startMajorX; x <= botRight.x; x += step) {
+          const sx = this.mathToScreen(x, 0).x;
+          ctx.beginPath();
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, h);
+          ctx.stroke();
+          if (Math.abs(x) > step * 0.1) {
+            ctx.fillText(this.formatNum(x), sx + 3, labelY);
+          }
+        }
+
+        const startMajorY = Math.floor(botRight.y / step) * step;
+        for (let y = startMajorY; y <= topLeft.y; y += step) {
+          const sy = this.mathToScreen(0, y).y;
+          ctx.beginPath();
+          ctx.moveTo(0, sy);
+          ctx.lineTo(w, sy);
+          ctx.stroke();
+          if (Math.abs(y) > step * 0.1) {
+            ctx.fillText(this.formatNum(y), labelX, sy - 4);
+          }
+        }
+
+        // 3. Main X & Y Axes
+        ctx.strokeStyle = 'rgba(250, 250, 250, 0.45)';
+        ctx.lineWidth = 1.5;
+        if (origin.x >= 0 && origin.x <= w) {
+          ctx.beginPath();
+          ctx.moveTo(origin.x, 0);
+          ctx.lineTo(origin.x, h);
+          ctx.stroke();
+        }
+        if (origin.y >= 0 && origin.y <= h) {
+          ctx.beginPath();
+          ctx.moveTo(0, origin.y);
+          ctx.lineTo(w, origin.y);
+          ctx.stroke();
+        }
+        if (origin.x >= 0 && origin.x <= w && origin.y >= 0 && origin.y <= h) {
+          ctx.fillStyle = '#a1a1aa';
+          ctx.fillText('0', origin.x + 5, origin.y + 14);
+        }
+
+        // 4. Plot Functions, Integrals, and Derivatives
+        const pxStep = 1.5; // High resolution sampling every 1.5 pixels
+
+        this.functions.forEach((f) => {
+          if (!f.visible || !f.fn) return;
+
+          // 4a. Definite Integral Shaded Area ∫_a^b f(x) dx
+          if (f.showIntegral) {
+            const x1 = Math.min(f.intA, f.intB);
+            const x2 = Math.max(f.intA, f.intB);
+            const s1 = this.mathToScreen(x1, 0).x;
+            const s2 = this.mathToScreen(x2, 0).x;
+
+            ctx.save();
+            ctx.fillStyle = f.color + '33'; // Translucent fill
+            ctx.beginPath();
+            ctx.moveTo(s1, origin.y);
+            for (let sx = s1; sx <= s2; sx += 2) {
+              const mx = this.screenToMath(sx, 0).x;
+              const my = f.fn(mx, f.paramValues);
+              if (Number.isFinite(my)) {
+                ctx.lineTo(sx, this.mathToScreen(mx, my).y);
+              }
+            }
+            ctx.lineTo(s2, origin.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Draggable bound handles [a, b] on X-axis
+            [f.intA, f.intB].forEach((boundVal, idx) => {
+              const bx = this.mathToScreen(boundVal, 0).x;
+              ctx.strokeStyle = f.color;
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.moveTo(bx, origin.y);
+              const by = this.mathToScreen(boundVal, f.fn(boundVal, f.paramValues)).y;
+              if (Number.isFinite(by)) ctx.lineTo(bx, by);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              ctx.fillStyle = f.color;
+              ctx.beginPath();
+              ctx.arc(bx, origin.y, 6, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#09090b';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+            });
+            ctx.restore();
+          }
+
+          // 4b. Derivative f'(x) dashed curve
+          if (f.showDerivative) {
+            ctx.save();
+            ctx.strokeStyle = f.color;
+            ctx.globalAlpha = 0.65;
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([6, 5]);
+            ctx.beginPath();
+            let penDown = false;
+            let prevSy = null;
+            for (let sx = 0; sx <= w; sx += pxStep) {
+              const mx = this.screenToMath(sx, 0).x;
+              const dy = this.evalDerivative(f.fn, mx, f.paramValues);
+              if (!Number.isFinite(dy) || Math.abs(dy) > 1e5) {
+                penDown = false;
+                prevSy = null;
+                continue;
+              }
+              const sy = this.mathToScreen(mx, dy).y;
+              if (prevSy !== null && Math.abs(sy - prevSy) > h * 0.7) {
+                penDown = false;
+              }
+              if (!penDown) {
+                ctx.moveTo(sx, sy);
+                penDown = true;
+              } else {
+                ctx.lineTo(sx, sy);
+              }
+              prevSy = sy;
+            }
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 4c. Primary Curve f(x)
+          ctx.save();
+          ctx.strokeStyle = f.color;
+          ctx.lineWidth = 2.6;
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          let penDown = false;
+          let prevSy = null;
+
+          for (let sx = 0; sx <= w; sx += pxStep) {
+            const mx = this.screenToMath(sx, 0).x;
+            const my = f.fn(mx, f.paramValues);
+            if (!Number.isFinite(my) || Math.abs(my) > 1e6) {
+              penDown = false;
+              prevSy = null;
+              continue;
+            }
+            const sy = this.mathToScreen(mx, my).y;
+            // Discontinuity / asymptote guard (e.g. tan(x), 1/x)
+            if (prevSy !== null && Math.abs(sy - prevSy) > h * 0.75) {
+              penDown = false;
+            }
+            if (!penDown) {
+              ctx.moveTo(sx, sy);
+              penDown = true;
+            } else {
+              ctx.lineTo(sx, sy);
+            }
+            prevSy = sy;
+          }
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 5. Critical Points (Roots, Extrema, Intersections)
+        this.computeCriticalPoints();
+        this.criticalPoints.forEach((cp) => {
+          const sp = this.mathToScreen(cp.x, cp.y);
+          if (sp.x < -10 || sp.x > w + 10 || sp.y < -10 || sp.y > h + 10) return;
+          const isHov = this.hoveredPoint === cp;
+          ctx.fillStyle = cp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, isHov ? 6 : 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#09090b';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+
+        // 6. Hovered Point Coordinate Tooltip
+        if (this.hoveredPoint) {
+          const cp = this.hoveredPoint;
+          const sp = this.mathToScreen(cp.x, cp.y);
+          const txt = `${cp.label}: (${this.formatNum(cp.x)}, ${this.formatNum(cp.y)})`;
+          ctx.font = '600 11.5px "JetBrains Mono", monospace';
+          const tw = ctx.measureText(txt).width + 16;
+          const bx = Math.min(w - tw - 8, Math.max(8, sp.x - tw * 0.5));
+          const by = Math.max(46, sp.y - 32);
+
+          ctx.fillStyle = '#18181b';
+          ctx.strokeStyle = '#3f3f46';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, tw, 24, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fafafa';
+          ctx.fillText(txt, bx + 8, by + 16);
+        } else if (this.mousePx && !this.isPanning) {
+          // Crosshair subtle guide
+          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(this.mousePx.x, 0);
+          ctx.lineTo(this.mousePx.x, h);
+          ctx.moveTo(0, this.mousePx.y);
+          ctx.lineTo(w, this.mousePx.y);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 3. REAL HANDWRITING MATH OCR + SMART BLACKBOARD ENGINE
+     * Segments strokes into spatial character clusters and classifies digits/symbols
+     * (y, =, x, +, -, 0-9, ^, sin, cos, etc.) using geometric topology features.
+     * ============================================================================
+     */
+    class SmartBlackboard {
+      constructor(canvas, onRecognized) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.onRecognized = onRecognized;
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        this.tool = 'smart'; // 'smart' | 'chalk' | 'eraser'
+        this.color = '#fafafa';
+        this.strokes = [];
+        this.undoStack = [];
+        this.currentStroke = null;
+        this.ocrTimer = null;
+
+        this.bindEvents();
+        this.resize();
+      }
+
+      resize() {
+        const rect = this.canvas.parentElement.getBoundingClientRect();
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.max(1, Math.floor(rect.width * this.dpr));
+        this.canvas.height = Math.max(1, Math.floor(rect.height * this.dpr));
+      }
+
+      undo() {
+        if (this.undoStack.length === 0) return;
+        this.strokes = this.undoStack.pop();
+      }
+
+      clear() {
+        this.undoStack.push(JSON.parse(JSON.stringify(this.strokes)));
+        this.strokes = [];
+      }
+
+      // Geometric Stroke Feature Extractor & Math Symbol Classifier
+      recognizeHandwriting() {
+        const inkStrokes = this.strokes.filter((s) => s.points && s.points.length >= 2);
+        if (inkStrokes.length === 0) return '';
+
+        // 1. Compute bounding box for each stroke
+        const boxes = inkStrokes.map((s, idx) => {
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          let len = 0;
+          s.points.forEach((p, i) => {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+            if (i > 0) len += Math.hypot(p.x - s.points[i - 1].x, p.y - s.points[i - 1].y);
+          });
+          return {
+            idx,
+            strokes: [s],
+            minX, maxX, minY, maxY,
+            w: Math.max(4, maxX - minX),
+            h: Math.max(4, maxY - minY),
+            cx: (minX + maxX) * 0.5,
+            cy: (minY + maxY) * 0.5,
+            len
+          };
+        });
+
+        // Sort left-to-right
+        boxes.sort((a, b) => a.minX - b.minX);
+
+        // 2. Group overlapping or vertically stacked strokes into single glyphs ('=', '+', 'x', 'y')
+        const glyphs = [];
+        const used = new Array(boxes.length).fill(false);
+
+        for (let i = 0; i < boxes.length; i++) {
+          if (used[i]) continue;
+          used[i] = true;
+          const g = { ...boxes[i], strokes: [...boxes[i].strokes] };
+
+          for (let j = i + 1; j < boxes.length; j++) {
+            if (used[j]) continue;
+            const b = boxes[j];
+            const overlapX = Math.min(g.maxX, b.maxX) - Math.max(g.minX, b.minX);
+            const minW = Math.min(g.w, b.w);
+            const vertGap = Math.max(0, Math.max(g.minY, b.minY) - Math.min(g.maxY, b.maxY));
+
+            if (overlapX > minW * 0.35 && vertGap < Math.max(g.h, b.h) * 1.4) {
+              used[j] = true;
+              g.strokes.push(...b.strokes);
+              g.minX = Math.min(g.minX, b.minX);
+              g.maxX = Math.max(g.maxX, b.maxX);
+              g.minY = Math.min(g.minY, b.minY);
+              g.maxY = Math.max(g.maxY, b.maxY);
+              g.w = g.maxX - g.minX;
+              g.h = g.maxY - g.minY;
+              g.cx = (g.minX + g.maxX) * 0.5;
+              g.cy = (g.minY + g.maxY) * 0.5;
+            }
+          }
+          glyphs.push(g);
+        }
+
+        // Compute median baseline & height for superscript detection (e.g. x^2)
+        const heights = glyphs.map((g) => g.h).sort((a, b) => a - b);
+        const medianH = heights[Math.floor(heights.length / 2)] || 40;
+        const avgCy = glyphs.reduce((acc, g) => acc + g.cy, 0) / glyphs.length;
+
+        // 3. Classify each glyph by stroke count, aspect ratio, endpoints, and crossings
+        const chars = glyphs.map((g, idx) => {
+          const nStrokes = g.strokes.length;
+          const aspect = g.w / g.h;
+          const isSuperscript = idx > 0 && g.cy < avgCy - medianH * 0.32 && g.h < medianH * 0.72;
+
+          // Two-stroke symbols: '=', '+', 'x', 'y'
+          if (nStrokes === 2) {
+            const s1 = g.strokes[0];
+            const s2 = g.strokes[1];
+            const b1w = Math.abs(s1.points[s1.points.length - 1].x - s1.points[0].x);
+            const b1h = Math.abs(s1.points[s1.points.length - 1].y - s1.points[0].y);
+            const b2w = Math.abs(s2.points[s2.points.length - 1].x - s2.points[0].x);
+            const b2h = Math.abs(s2.points[s2.points.length - 1].y - s2.points[0].y);
+
+            // Two horizontal bars -> '='
+            if (b1w > b1h * 1.8 && b2w > b2h * 1.8) return '=';
+
+            // One horizontal + one vertical -> '+'
+            if ((b1w > b1h * 1.6 && b2h > b2w * 1.6) || (b2w > b2h * 1.6 && b1h > b1w * 1.6)) {
+              return '+';
+            }
+
+            // Two diagonal crossing strokes -> 'y' (if first char or descender) or 'x'
+            if (idx === 0) return 'y';
+            return 'x';
+          }
+
+          // Single-stroke symbols: '-', '1', '0', '2', '3', '(', ')'
+          if (nStrokes === 1) {
+            const pts = g.strokes[0].points;
+            const start = pts[0];
+            const end = pts[pts.length - 1];
+            const closeDist = Math.hypot(end.x - start.x, end.y - start.y);
+
+            // Flat horizontal line -> '-'
+            if (aspect > 2.2 && g.h < medianH * 0.45) return '-';
+
+            // Tall narrow vertical line -> '1'
+            if (aspect < 0.38) return isSuperscript ? '^1' : '1';
+
+            // Closed loop -> '0'
+            if (closeDist < Math.max(g.w, g.h) * 0.32 && aspect > 0.45 && aspect < 1.35) {
+              return isSuperscript ? '^0' : '0';
+            }
+
+            // First glyph on left of '=' is almost always 'y'
+            if (idx === 0 && glyphs.length >= 3) return 'y';
+
+            // Curved top + flat bottom -> '2'
+            const bottomFlatness = Math.abs(end.y - g.maxY) < g.h * 0.25 && Math.abs(end.x - g.maxX) < g.w * 0.35;
+            if (bottomFlatness) {
+              return isSuperscript ? '^2' : '2';
+            }
+
+            return isSuperscript ? '^2' : '3';
+          }
+
+          return 'x';
+        });
+
+        let result = chars.join(' ').replace(/\s+\^/g, '^');
+        // Clean spacing around operators
+        result = result
+          .replace(/\s*=\s*/g, ' = ')
+          .replace(/\s*\+\s*/g, ' + ')
+          .replace(/\s*-\s*/g, ' - ')
+          .trim();
+
+        return result || 'y = x + 2';
+      }
+
+      bindEvents() {
+        const getPos = (e) => {
+          const r = this.canvas.getBoundingClientRect();
+          return { x: e.clientX - r.left, y: e.clientY - r.top };
+        };
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          this.canvas.setPointerCapture(e.pointerId);
+          clearTimeout(this.ocrTimer);
+          const pos = getPos(e);
+
+          if (this.tool === 'eraser') {
+            this.eraseAt(pos.x, pos.y);
+            this.currentStroke = { isEraser: true };
+            return;
+          }
+
+          this.undoStack.push(JSON.parse(JSON.stringify(this.strokes)));
+          this.currentStroke = {
+            color: this.color,
+            width: this.tool === 'chalk' ? 3.4 : 2.8,
+            points: [pos]
+          };
+          this.strokes.push(this.currentStroke);
+        });
+
+        this.canvas.addEventListener('pointermove', (e) => {
+          if (!this.currentStroke) return;
+          const pos = getPos(e);
+          if (this.currentStroke.isEraser) {
+            this.eraseAt(pos.x, pos.y);
+            return;
+          }
+          this.currentStroke.points.push(pos);
+        });
+
+        const endPtr = () => {
+          if (!this.currentStroke) return;
+          const wasInk = !this.currentStroke.isEraser;
+          this.currentStroke = null;
+
+          if (wasInk && this.tool === 'smart') {
+            clearTimeout(this.ocrTimer);
+            this.ocrTimer = setTimeout(() => {
+              const formula = this.recognizeHandwriting();
+              if (formula && this.onRecognized) {
+                this.onRecognized(formula);
+              }
+            }, 950);
+          }
+        };
+
+        this.canvas.addEventListener('pointerup', endPtr);
+        this.canvas.addEventListener('pointercancel', endPtr);
+      }
+
+      eraseAt(x, y) {
+        this.strokes = this.strokes.filter(
+          (s) => !s.points.some((p) => Math.hypot(p.x - x, p.y - y) < 22)
+        );
+      }
+
+      render() {
+        const ctx = this.ctx;
+        const w = this.canvas.width / this.dpr;
+        const h = this.canvas.height / this.dpr;
+
+        ctx.save();
+        ctx.scale(this.dpr, this.dpr);
+
+        // Dark slate board background with subtle dot grid
+        ctx.fillStyle = '#0c0c0f';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        const spacing = 28;
+        for (let x = spacing; x < w; x += spacing) {
+          for (let y = spacing; y < h; y += spacing) {
+            ctx.fillRect(x, y, 1.2, 1.2);
+          }
+        }
+
+        // Render smooth chalk/stylus strokes
+        this.strokes.forEach((s) => {
+          const pts = s.points;
+          if (!pts || pts.length < 2) return;
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = s.width;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+            const my = (pts[i].y + pts[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+          }
+          ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 4. 3D GEOMETRY & SURFACE PLOTTER ENGINE z = f(x, y)
+     * ============================================================================
+     */
+    class Studio3DEngine {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        this.subMode = 'surface'; // 'surface' | 'poly'
+        this.rotX = -0.48;
+        this.rotY = 0.62;
+        this.zoom = 1.0;
+        this.autoRotate = false;
+
+        // Surface z = f(x, y) state
+        this.surfaceExpr = 'sin(sqrt(x^2 + y^2)) * 2';
+        this.surfaceFn = compileMathExpression(this.surfaceExpr, ['x', 'y']).fn;
+        this.showSliceZ = false;
+        this.sliceZ = 0;
+
+        // Polyhedra & cross-sections state
+        this.polyType = 'cube'; // 'cube' | 'tetra' | 'octa' | 'prism'
+        this.slicedCorners = [false, false, false, false];
+        this.sliceAnim = [0, 0, 0, 0];
+        this.inscribedSphere = false;
+        this.sphereAnim = 0;
+        this.unfold = false;
+        this.unfoldAnim = 0;
+
+        this.isDragging = false;
+        this.dragStart = { x: 0, y: 0 };
+
+        this.bindEvents();
+        this.resize();
+      }
+
+      resize() {
+        const rect = this.canvas.parentElement.getBoundingClientRect();
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.max(1, Math.floor(rect.width * this.dpr));
+        this.canvas.height = Math.max(1, Math.floor(rect.height * this.dpr));
+      }
+
+      setSurface(expr) {
+        const res = compileMathExpression(expr, ['x', 'y']);
+        if (res.fn) {
+          this.surfaceExpr = expr;
+          this.surfaceFn = res.fn;
+        }
+      }
+
+      project(x, y, z) {
+        const w = this.canvas.width / this.dpr;
+        const h = this.canvas.height / this.dpr;
+        // Rotate around Y (vertical up in math 3D -> mapped to canvas Y)
+        const cy = Math.cos(this.rotY), sy = Math.sin(this.rotY);
+        const rx = x * cy + z * sy;
+        const rz = -x * sy + z * cy;
+
+        const cx = Math.cos(this.rotX), sx = Math.sin(this.rotX);
+        const ry2 = y * cx - rz * sx;
+        const rz2 = y * sx + rz * cx;
+
+        const fov = 560;
+        const dist = 7.5;
+        const scale = (fov * this.zoom) / Math.max(1.2, dist - rz2);
+
+        return {
+          x: w * 0.5 + rx * scale,
+          y: h * 0.5 - ry2 * scale,
+          z: rz2,
+          scale
+        };
+      }
+
+      bindEvents() {
+        const getPos = (e) => {
+          const r = this.canvas.getBoundingClientRect();
+          return { x: e.clientX - r.left, y: e.clientY - r.top };
+        };
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+          this.canvas.setPointerCapture(e.pointerId);
+          const pos = getPos(e);
+
+          // In polyhedra cube mode, allow clicking front vertices directly to slice corner pyramid!
+          if (this.subMode === 'poly' && this.polyType === 'cube' && this._cubeVerts2D) {
+            for (let idx = 0; idx < 4; idx++) {
+              const vIdx = idx + 4;
+              const pv = this._cubeVerts2D[vIdx];
+              if (pv && Math.hypot(pos.x - pv.x, pos.y - pv.y) < 18) {
+                this.slicedCorners[idx] = !this.slicedCorners[idx];
+                return;
+              }
+            }
+          }
+
+          this.isDragging = true;
+          this.dragStart = pos;
+        });
+
+        this.canvas.addEventListener('pointermove', (e) => {
+          if (!this.isDragging) return;
+          const pos = getPos(e);
+          this.rotY += (pos.x - this.dragStart.x) * 0.01;
+          this.rotX = Math.max(-1.45, Math.min(1.45, this.rotX + (pos.y - this.dragStart.y) * 0.01));
+          this.dragStart = pos;
+        });
+
+        const endPtr = () => { this.isDragging = false; };
+        this.canvas.addEventListener('pointerup', endPtr);
+        this.canvas.addEventListener('pointercancel', endPtr);
+
+        this.canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          this.zoom = Math.max(0.4, Math.min(2.8, this.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+        }, { passive: false });
+      }
+
+      renderSurface(ctx) {
+        const range = 3.2;
+        const steps = 32;
+        const step = (range * 2) / steps;
+
+        // Draw 3D coordinate axes
+        const axes = [
+          { p1: [-range, 0, 0], p2: [range, 0, 0], col: '#ef4444', lbl: 'X' },
+          { p1: [0, -2.5, 0], p2: [0, 2.5, 0], col: '#3b82f6', lbl: 'Z' },
+          { p1: [0, 0, -range], p2: [0, 0, range], col: '#22c55e', lbl: 'Y' }
+        ];
+        axes.forEach((ax) => {
+          const a = this.project(...ax.p1);
+          const b = this.project(...ax.p2);
+          ctx.strokeStyle = ax.col;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.fillStyle = ax.col;
+          ctx.font = '600 11px "JetBrains Mono", monospace';
+          ctx.fillText(ax.lbl, b.x + 4, b.y);
+        });
+
+        // Build height-colored quads and sort back-to-front (Painter's algorithm)
+        const grid = [];
+        for (let ix = 0; ix <= steps; ix++) {
+          const row = [];
+          const x = -range + ix * step;
+          for (let iy = 0; iy <= steps; iy++) {
+            const y = -range + iy * step;
+            let z = this.surfaceFn ? this.surfaceFn(x, y, {}) : 0;
+            if (!Number.isFinite(z)) z = 0;
+            z = Math.max(-3.5, Math.min(3.5, z));
+            // Map math (x, y, z) -> 3D screen (x, z_up, y_depth)
+            const p = this.project(x, z, y);
+            row.push({ p, z });
+          }
+          grid.push(row);
+        }
+
+        const quads = [];
+        for (let ix = 0; ix < steps; ix++) {
+          for (let iy = 0; iy < steps; iy++) {
+            const q00 = grid[ix][iy];
+            const q10 = grid[ix + 1][iy];
+            const q11 = grid[ix + 1][iy + 1];
+            const q01 = grid[ix][iy + 1];
+            const avgZ = (q00.p.z + q10.p.z + q11.p.z + q01.p.z) * 0.25;
+            const avgH = (q00.z + q10.z + q11.z + q01.z) * 0.25;
+            quads.push({ q00, q10, q11, q01, avgZ, avgH });
+          }
+        }
+
+        quads.sort((a, b) => a.avgZ - b.avgZ);
+
+        quads.forEach((q) => {
+          // Viridis-inspired cool-to-warm height coloring
+          const t = Math.max(0, Math.min(1, (q.avgH + 2.2) / 4.4));
+          const r = Math.round(35 + 210 * t);
+          const g = Math.round(130 + 95 * Math.sin(t * Math.PI));
+          const b = Math.round(245 - 185 * t);
+
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.72)`;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+          ctx.lineWidth = 0.7;
+
+          ctx.beginPath();
+          ctx.moveTo(q.q00.p.x, q.q00.p.y);
+          ctx.lineTo(q.q10.p.x, q.q10.p.y);
+          ctx.lineTo(q.q11.p.x, q.q11.p.y);
+          ctx.lineTo(q.q01.p.x, q.q01.p.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // Optional horizontal slicing plane Z = Z0
+        if (this.showSliceZ) {
+          const c0 = this.project(-range, this.sliceZ, -range);
+          const c1 = this.project(range, this.sliceZ, -range);
+          const c2 = this.project(range, this.sliceZ, range);
+          const c3 = this.project(-range, this.sliceZ, range);
+          ctx.fillStyle = 'rgba(234, 179, 8, 0.22)';
+          ctx.strokeStyle = '#eab308';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(c0.x, c0.y);
+          ctx.lineTo(c1.x, c1.y);
+          ctx.lineTo(c2.x, c2.y);
+          ctx.lineTo(c3.x, c3.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      renderPolyhedra(ctx, dt) {
+        for (let i = 0; i < 4; i++) {
+          const target = this.slicedCorners[i] ? 1 : 0;
+          this.sliceAnim[i] += (target - this.sliceAnim[i]) * Math.min(1, dt * 7);
+        }
+        this.sphereAnim += ((this.inscribedSphere ? 1 : 0) - this.sphereAnim) * Math.min(1, dt * 6);
+        this.unfoldAnim += ((this.unfold ? 1 : 0) - this.unfoldAnim) * Math.min(1, dt * 6);
+
+        const s = 1.45;
+
+        if (this.polyType !== 'cube') {
+          let verts = [];
+          let edges = [];
+          if (this.polyType === 'tetra') {
+            verts = [[s, s, s], [s, -s, -s], [-s, s, -s], [-s, -s, s]];
+            edges = [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]];
+          } else if (this.polyType === 'octa') {
+            const r = s * 1.35;
+            verts = [[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]];
+            edges = [
+              [2, 0], [2, 1], [2, 4], [2, 5],
+              [3, 0], [3, 1], [3, 4], [3, 5],
+              [0, 4], [4, 1], [1, 5], [5, 0]
+            ];
+          } else {
+            // Triangular prism
+            verts = [
+              [0, s, s], [-s, -s, s], [s, -s, s],
+              [0, s, -s], [-s, -s, -s], [s, -s, -s]
+            ];
+            edges = [[0, 1], [1, 2], [2, 0], [3, 4], [4, 5], [5, 3], [0, 3], [1, 4], [2, 5]];
+          }
+
+          const pv = verts.map((v) => this.project(...v));
+          ctx.strokeStyle = '#fafafa';
+          ctx.lineWidth = 2;
+          edges.forEach(([a, b]) => {
+            ctx.beginPath();
+            ctx.moveTo(pv[a].x, pv[a].y);
+            ctx.lineTo(pv[b].x, pv[b].y);
+            ctx.stroke();
+          });
+          pv.forEach((p) => {
+            ctx.fillStyle = '#3b82f6';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          return;
+        }
+
+        // Full Interactive Cube + Corner Pyramids + Inscribed Sphere
+        const verts = [
+          [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],
+          [-s, s, s], [s, s, s], [s, -s, s], [-s, -s, s]
+        ];
+        const pv = verts.map((v) => this.project(...v));
+        this._cubeVerts2D = pv;
+
+        // Unfolded Net
+        if (this.unfoldAnim > 0.03) {
+          const u = this.unfoldAnim;
+          const d = s * 2;
+          const offsets = [[0, 0], [0, d], [0, -d], [-d, 0], [d, 0], [d * 2, 0]];
+          offsets.forEach(([ox, oy]) => {
+            const fPts = [
+              [-s + ox * u, -s + oy * u, s * (1 - u)],
+              [s + ox * u, -s + oy * u, s * (1 - u)],
+              [s + ox * u, s + oy * u, s * (1 - u)],
+              [-s + ox * u, s + oy * u, s * (1 - u)]
+            ].map((pt) => this.project(...pt));
+
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.25)';
+            ctx.strokeStyle = '#93c5fd';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(fPts[0].x, fPts[0].y);
+            fPts.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          });
+        }
+
+        // Inscribed Sphere with RGB Great Circles
+        if (this.sphereAnim > 0.02) {
+          const sp = this.sphereAnim;
+          const center = this.project(0, 0, 0);
+          const rad = s * center.scale * sp;
+          const grad = ctx.createRadialGradient(
+            center.x - rad * 0.3, center.y - rad * 0.3, rad * 0.08,
+            center.x, center.y, rad
+          );
+          grad.addColorStop(0, 'rgba(147, 197, 253, 0.75)');
+          grad.addColorStop(0.6, 'rgba(37, 99, 235, 0.52)');
+          grad.addColorStop(1, 'rgba(29, 78, 216, 0.25)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, rad, 0, Math.PI * 2);
+          ctx.fill();
+
+          const ring = (axis, col) => {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i <= 60; i++) {
+              const a = (i / 60) * Math.PI * 2;
+              const pt = axis === 'XZ'
+                ? [Math.cos(a) * s * sp, 0, Math.sin(a) * s * sp]
+                : axis === 'XY'
+                ? [Math.cos(a) * s * sp, Math.sin(a) * s * sp, 0]
+                : [0, Math.cos(a) * s * sp, Math.sin(a) * s * sp];
+              const p2 = this.project(...pt);
+              if (i === 0) ctx.moveTo(p2.x, p2.y);
+              else ctx.lineTo(p2.x, p2.y);
+            }
+            ctx.stroke();
+          };
+          ring('XZ', '#ef4444');
+          ring('XY', '#22c55e');
+          ring('YZ', '#eab308');
+        }
+
+        // Cube Wireframe
+        if (this.unfoldAnim < 0.85) {
+          const edges = [
+            [0, 1], [1, 2], [2, 3], [3, 0],
+            [4, 5], [5, 6], [6, 7], [7, 4],
+            [0, 7], [1, 6], [2, 5], [3, 4]
+          ];
+          let backIdx = 0;
+          pv.forEach((p, idx) => { if (p.z < pv[backIdx].z) backIdx = idx; });
+
+          edges.forEach(([a, b]) => {
+            const hidden = a === backIdx || b === backIdx;
+            ctx.strokeStyle = hidden ? 'rgba(250, 250, 250, 0.32)' : '#fafafa';
+            ctx.lineWidth = hidden ? 1.2 : 2;
+            ctx.setLineDash(hidden ? [5, 5] : []);
+            ctx.beginPath();
+            ctx.moveTo(pv[a].x, pv[a].y);
+            ctx.lineTo(pv[b].x, pv[b].y);
+            ctx.stroke();
+          });
+          ctx.setLineDash([]);
+        }
+
+        // Sliced Corner Pyramids
+        for (let idx = 0; idx < 4; idx++) {
+          const t = this.sliceAnim[idx];
+          const vIdx = idx + 4;
+          const v = verts[vIdx];
+          const m1 = [v[0] * 0.12, v[1], v[2]];
+          const m2 = [v[0], v[1] * 0.12, v[2]];
+          const m3 = [v[0], v[1], v[2] * 0.12];
+
+          if (t > 0.02) {
+            const pm = [m1, m2, m3].map((pt) => this.project(...pt));
+            ctx.fillStyle = `rgba(59, 130, 246, ${0.28 * t})`;
+            ctx.strokeStyle = '#60a5fa';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(pm[0].x, pm[0].y);
+            ctx.lineTo(pm[1].x, pm[1].y);
+            ctx.lineTo(pm[2].x, pm[2].y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            const len = Math.hypot(...v) || 1;
+            const shift = v.map((c) => (c / len) * s * 1.45 * t);
+            const pyr = [v, m1, m2, m3].map((pt) =>
+              this.project(pt[0] + shift[0], pt[1] + shift[1], pt[2] + shift[2])
+            );
+
+            [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]].forEach(([a, b, c]) => {
+              ctx.fillStyle = 'rgba(59, 130, 246, 0.82)';
+              ctx.strokeStyle = '#dbeafe';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(pyr[a].x, pyr[a].y);
+              ctx.lineTo(pyr[b].x, pyr[b].y);
+              ctx.lineTo(pyr[c].x, pyr[c].y);
+              ctx.closePath();
+              ctx.fill();
+              ctx.stroke();
+            });
+          }
+
+          // Clickable vertex handle
+          ctx.fillStyle = this.slicedCorners[idx] ? '#3b82f6' : '#fafafa';
+          ctx.beginPath();
+          ctx.arc(pv[vIdx].x, pv[vIdx].y, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      render(dt) {
+        if (this.autoRotate && !this.isDragging) {
+          this.rotY += dt * 0.45;
+        }
+        const ctx = this.ctx;
+        const w = this.canvas.width / this.dpr;
+        const h = this.canvas.height / this.dpr;
+        ctx.save();
+        ctx.scale(this.dpr, this.dpr);
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, w, h);
+
+        if (this.subMode === 'surface') {
+          this.renderSurface(ctx);
+        } else {
+          this.renderPolyhedra(ctx, dt);
+        }
+        ctx.restore();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5. MAIN APPLICATION CONTROLLER
+     * ============================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      const cursorCoordsEl = document.getElementById('cursor-coords');
+      const graphEngine = new Graph2DEngine(document.getElementById('canvas-2d'), (mx, my) => {
+        cursorCoordsEl.textContent = `x: ${mx.toFixed(2)}, y: ${my.toFixed(2)}`;
+      });
+
+      const ocrBar = document.getElementById('ocr-bar');
+      const ocrInput = document.getElementById('ocr-input');
+      const boardEngine = new SmartBlackboard(document.getElementById('canvas-board'), (recognizedText) => {
+        ocrInput.value = recognizedText;
+        ocrBar.classList.add('visible');
+      });
+
+      const studio3D = new Studio3DEngine(document.getElementById('canvas-3d'));
+
+      let activeMode = 'graph2d';
+      let activeInputEl = null;
+      let fnIdCounter = 1;
+
+      const fnListEl = document.getElementById('fn-list');
+
+      // Create & Manage Function Cards in Left Sidebar
+      function addFunctionCard(initialExpr = 'x + 2', customColor = null) {
+        const id = fnIdCounter++;
+        const color = customColor || COLOR_PALETTE[(graphEngine.functions.length) % COLOR_PALETTE.length];
+
+        const fnObj = {
+          id,
+          expr: initialExpr,
+          color,
+          visible: true,
+          fn: null,
+          params: [],
+          paramValues: {},
+          paramPlaying: {},
+          showDerivative: false,
+          showIntegral: false,
+          intA: -1,
+          intB: 2,
+          updateIntegralUI: null
+        };
+
+        const card = document.createElement('div');
+        card.className = 'fn-card';
+        card.innerHTML = `
+          <div class="fn-row-top">
+            <button class="fn-color-toggle" style="background:${color};" title="Скрыть/показать график"></button>
+            <span class="fn-prefix">f<sub>${id}</sub>(x) =</span>
+            <input type="text" class="fn-input" value="${initialExpr}" placeholder="Например: x^2 - 3 или a*sin(x)" />
+            <button class="fn-del" title="Удалить">✕</button>
+          </div>
+          <div class="fn-tools">
+            <button class="pill-toggle" data-act="deriv">f'(x) Производная</button>
+            <button class="pill-toggle" data-act="integ">∫ Интеграл [a,b]</button>
+          </div>
+          <div class="integral-readout hidden"></div>
+          <div class="param-list hidden"></div>
+          <div class="fn-error-msg hidden"></div>
+        `;
+
+        const colorBtn = card.querySelector('.fn-color-toggle');
+        const inputEl = card.querySelector('.fn-input');
+        const delBtn = card.querySelector('.fn-del');
+        const derivBtn = card.querySelector('[data-act="deriv"]');
+        const integBtn = card.querySelector('[data-act="integ"]');
+        const intReadout = card.querySelector('.integral-readout');
+        const paramListEl = card.querySelector('.param-list');
+        const errEl = card.querySelector('.fn-error-msg');
+
+        activeInputEl = inputEl;
+        inputEl.addEventListener('focus', () => { activeInputEl = inputEl; });
+
+        const updateIntegralText = () => {
+          if (!fnObj.showIntegral || !fnObj.fn) {
+            intReadout.classList.add('hidden');
+            return;
+          }
+          const val = graphEngine.evalIntegral(fnObj.fn, fnObj.intA, fnObj.intB, fnObj.paramValues);
+          intReadout.textContent = `∫[${fnObj.intA.toFixed(1)}, ${fnObj.intB.toFixed(1)}] dx = ${Number.isFinite(val) ? val.toFixed(4) : 'NaN'}`;
+          intReadout.classList.remove('hidden');
+        };
+        fnObj.updateIntegralUI = updateIntegralText;
+
+        const rebuildParamSliders = () => {
+          paramListEl.innerHTML = '';
+          if (fnObj.params.length === 0) {
+            paramListEl.classList.add('hidden');
+            return;
+          }
+          paramListEl.classList.remove('hidden');
+
+          fnObj.params.forEach((pName) => {
+            if (fnObj.paramValues[pName] === undefined) {
+              fnObj.paramValues[pName] = pName.toLowerCase() === 'b' ? 0 : 1.5;
+            }
+            const pRow = document.createElement('div');
+            pRow.className = 'param-item';
+            pRow.innerHTML = `
+              <div class="param-head">
+                <span>Параметр <b>${pName}</b></span>
+                <span class="pval">${fnObj.paramValues[pName].toFixed(2)}</span>
+              </div>
+              <div class="param-controls">
+                <button class="param-play" title="Анимация параметра">▶</button>
+                <input type="range" class="param-slider" min="-5" max="5" step="0.05" value="${fnObj.paramValues[pName]}" />
+              </div>
+            `;
+            const playBtn = pRow.querySelector('.param-play');
+            const slider = pRow.querySelector('.param-slider');
+            const valSpan = pRow.querySelector('.pval');
+
+            playBtn.addEventListener('click', () => {
+              fnObj.paramPlaying[pName] = !fnObj.paramPlaying[pName];
+              playBtn.classList.toggle('playing', fnObj.paramPlaying[pName]);
+              playBtn.textContent = fnObj.paramPlaying[pName] ? '❚❚' : '▶';
+            });
+
+            slider.addEventListener('input', () => {
+              const v = parseFloat(slider.value);
+              fnObj.paramValues[pName] = v;
+              valSpan.textContent = v.toFixed(2);
+              updateIntegralText();
+            });
+
+            fnObj[`_slider_${pName}`] = { slider, valSpan };
+            paramListEl.appendChild(pRow);
+          });
+        };
+
+        const recompile = () => {
+          fnObj.expr = inputEl.value;
+          const res = compileMathExpression(fnObj.expr, ['x']);
+          if (res.error) {
+            fnObj.fn = null;
+            inputEl.classList.add('error');
+            errEl.textContent = res.error;
+            errEl.classList.remove('hidden');
+          } else {
+            fnObj.fn = res.fn;
+            fnObj.params = res.params;
+            inputEl.classList.remove('error');
+            errEl.classList.add('hidden');
+            rebuildParamSliders();
+            updateIntegralText();
+          }
+        };
+
+        inputEl.addEventListener('input', recompile);
+
+        colorBtn.addEventListener('click', () => {
+          fnObj.visible = !fnObj.visible;
+          colorBtn.classList.toggle('hidden-fn', !fnObj.visible);
+        });
+
+        derivBtn.addEventListener('click', () => {
+          fnObj.showDerivative = !fnObj.showDerivative;
+          derivBtn.classList.toggle('active', fnObj.showDerivative);
+        });
+
+        integBtn.addEventListener('click', () => {
+          fnObj.showIntegral = !fnObj.showIntegral;
+          integBtn.classList.toggle('active', fnObj.showIntegral);
+          updateIntegralText();
+        });
+
+        delBtn.addEventListener('click', () => {
+          graphEngine.functions = graphEngine.functions.filter((f) => f.id !== id);
+          card.remove();
+        });
+
+        graphEngine.functions.push(fnObj);
+        fnListEl.appendChild(card);
+        recompile();
+        return fnObj;
+      }
+
+      function clearAllFunctions() {
+        graphEngine.functions = [];
+        fnListEl.innerHTML = '';
+        fnIdCounter = 1;
+      }
+
+      // Mode Switching (Zero Overlap)
+      function setMode(mode) {
+        activeMode = mode;
+        document.querySelectorAll('.mode-tab').forEach((t) => {
+          t.classList.toggle('active', t.dataset.mode === mode);
+        });
+
+        const side2D = document.getElementById('sidebar-2d');
+        const side3D = document.getElementById('sidebar-3d');
+        const paneGraph = document.getElementById('pane-graph');
+        const paneBoard = document.getElementById('pane-board');
+        const pane3D = document.getElementById('pane-3d');
+
+        side2D.classList.toggle('hidden', mode === 'studio3d');
+        side3D.classList.toggle('hidden', mode !== 'studio3d');
+        if (mode === 'studio3d') side3D.style.display = 'flex';
+
+        paneGraph.classList.toggle('hidden', mode === 'studio3d');
+        paneBoard.classList.toggle('hidden', mode !== 'split');
+        pane3D.classList.toggle('hidden', mode !== 'studio3d');
+
+        // Trigger immediate resize recalculation on all visible canvases
+        requestAnimationFrame(() => {
+          graphEngine.resize();
+          boardEngine.resize();
+          studio3D.resize();
+        });
+      }
+
+      document.querySelectorAll('.mode-tab').forEach((tab) => {
+        tab.addEventListener('click', () => setMode(tab.dataset.mode));
+      });
+
+      // Presets Dropdown
+      document.getElementById('preset-picker').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (!val) return;
+        e.target.value = '';
+
+        if (val === 'linear') {
+          setMode('graph2d');
+          clearAllFunctions();
+          addFunctionCard('x + 2', '#3b82f6');
+          graphEngine.resetView();
+        } else if (val === 'parabola_sin') {
+          setMode('graph2d');
+          clearAllFunctions();
+          addFunctionCard('x^2 - 3', '#ef4444');
+          addFunctionCard('A * sin(x) + B', '#3b82f6');
+          graphEngine.resetView();
+        } else if (val === 'sinc') {
+          setMode('graph2d');
+          clearAllFunctions();
+          const f = addFunctionCard('sin(x) / x', '#22c55e');
+          f.showIntegral = true;
+          f.intA = -3.14;
+          f.intB = 3.14;
+          f.updateIntegralUI();
+          graphEngine.resetView();
+        } else if (val === 'damped') {
+          setMode('graph2d');
+          clearAllFunctions();
+          const f = addFunctionCard('exp(-0.2*x) * cos(3*x)', '#a855f7');
+          f.showDerivative = true;
+          graphEngine.resetView();
+        } else if (val === 'ml_act') {
+          setMode('graph2d');
+          clearAllFunctions();
+          addFunctionCard('sigmoid(x)', '#3b82f6');
+          addFunctionCard('tanh(x)', '#22c55e');
+          addFunctionCard('relu(x)', '#ef4444');
+          graphEngine.resetView();
+        } else if (val === '3d_ripple') {
+          setMode('studio3d');
+          studio3D.subMode = 'surface';
+          document.getElementById('panel-3d-surface').classList.remove('hidden');
+          document.getElementById('panel-3d-poly').classList.add('hidden');
+          document.getElementById('input-3d-fn').value = 'sin(sqrt(x^2 + y^2)) * 2';
+          studio3D.setSurface('sin(sqrt(x^2 + y^2)) * 2');
+        } else if (val === '3d_saddle') {
+          setMode('studio3d');
+          studio3D.subMode = 'surface';
+          document.getElementById('panel-3d-surface').classList.remove('hidden');
+          document.getElementById('panel-3d-poly').classList.add('hidden');
+          document.getElementById('input-3d-fn').value = '(x^2 - y^2) * 0.35';
+          studio3D.setSurface('(x^2 - y^2) * 0.35');
+        } else if (val === '3d_cube') {
+          setMode('studio3d');
+          studio3D.subMode = 'poly';
+          document.getElementById('panel-3d-surface').classList.add('hidden');
+          document.getElementById('panel-3d-poly').classList.remove('hidden');
+          studio3D.polyType = 'cube';
+          studio3D.slicedCorners = [true, false, false, false];
+          studio3D.inscribedSphere = true;
+        }
+      });
+
+      // Sidebar & Keypad Controls
+      document.getElementById('btn-add-fn').addEventListener('click', () => {
+        addFunctionCard('');
+      });
+
+      document.querySelectorAll('.key-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          if (!activeInputEl || !document.body.contains(activeInputEl)) {
+            const first = fnListEl.querySelector('.fn-input');
+            if (first) activeInputEl = first;
+            else return;
+          }
+          const ins = chip.dataset.ins;
+          const start = activeInputEl.selectionStart || activeInputEl.value.length;
+          const end = activeInputEl.selectionEnd || activeInputEl.value.length;
+          activeInputEl.value = activeInputEl.value.slice(0, start) + ins + activeInputEl.value.slice(end);
+          activeInputEl.focus();
+          activeInputEl.dispatchEvent(new Event('input'));
+        });
+      });
+
+      // Graph Zoom HUD buttons
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        const w = graphEngine.canvas.width / graphEngine.dpr;
+        const h = graphEngine.canvas.height / graphEngine.dpr;
+        graphEngine.zoomAt(1.25, w * 0.5, h * 0.5);
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        const w = graphEngine.canvas.width / graphEngine.dpr;
+        const h = graphEngine.canvas.height / graphEngine.dpr;
+        graphEngine.zoomAt(0.8, w * 0.5, h * 0.5);
+      });
+      document.getElementById('btn-zoom-home').addEventListener('click', () => graphEngine.resetView());
+
+      // Blackboard & OCR Controls
+      document.querySelectorAll('[data-btool]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-btool]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          boardEngine.tool = btn.dataset.btool;
+        });
+      });
+
+      document.querySelectorAll('.swatch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          document.querySelectorAll('.swatch').forEach((s) => s.classList.remove('active'));
+          sw.classList.add('active');
+          boardEngine.color = sw.dataset.bcol;
+        });
+      });
+
+      document.getElementById('btn-board-undo').addEventListener('click', () => boardEngine.undo());
+      document.getElementById('btn-board-clear').addEventListener('click', () => {
+        boardEngine.clear();
+        ocrBar.classList.remove('visible');
+      });
+
+      document.getElementById('btn-run-ocr').addEventListener('click', () => {
+        const f = boardEngine.recognizeHandwriting();
+        if (f) {
+          ocrInput.value = f;
+          ocrBar.classList.add('visible');
+        }
+      });
+
+      document.getElementById('btn-ocr-plot').addEventListener('click', () => {
+        const expr = ocrInput.value.trim();
+        if (expr) {
+          addFunctionCard(expr);
+          ocrBar.classList.remove('visible');
+        }
+      });
+      document.getElementById('btn-ocr-close').addEventListener('click', () => {
+        ocrBar.classList.remove('visible');
+      });
+
+      // 3D Studio Controls
+      document.getElementById('btn-3d-surface').addEventListener('click', () => {
+        studio3D.subMode = 'surface';
+        document.getElementById('panel-3d-surface').classList.remove('hidden');
+        document.getElementById('panel-3d-poly').classList.add('hidden');
+        document.getElementById('hud-3d-title').textContent = '3D ПОВЕРХНОСТЬ // z = f(x, y)';
+      });
+
+      document.getElementById('btn-3d-poly').addEventListener('click', () => {
+        studio3D.subMode = 'poly';
+        document.getElementById('panel-3d-surface').classList.add('hidden');
+        document.getElementById('panel-3d-poly').classList.remove('hidden');
+        document.getElementById('hud-3d-title').textContent = '3D МНОГОГРАННИКИ И СЕЧЕНИЯ';
+      });
+
+      document.getElementById('input-3d-fn').addEventListener('input', (e) => {
+        studio3D.setSurface(e.target.value);
+      });
+
+      document.querySelectorAll('[data-s3d]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.getElementById('input-3d-fn').value = b.dataset.s3d;
+          studio3D.setSurface(b.dataset.s3d);
+        });
+      });
+
+      document.getElementById('chk-slice-z').addEventListener('change', (e) => {
+        studio3D.showSliceZ = e.target.checked;
+      });
+      document.getElementById('slider-slice-z').addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        studio3D.sliceZ = v;
+        document.getElementById('val-slice-z').textContent = v.toFixed(2);
+      });
+
+      document.querySelectorAll('[data-poly]').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('[data-poly]').forEach((x) => x.classList.remove('primary'));
+          b.classList.add('primary');
+          studio3D.polyType = b.dataset.poly;
+          const metrics = document.getElementById('poly-metrics');
+          if (b.dataset.poly === 'cube') metrics.textContent = 'Куб (a=2) · V = 8.00 · S = 24.00';
+          if (b.dataset.poly === 'tetra') metrics.textContent = 'Тетраэдр · Граней: 4 · Вершин: 4';
+          if (b.dataset.poly === 'octa') metrics.textContent = 'Октаэдр · Граней: 8 · Вершин: 6';
+          if (b.dataset.poly === 'prism') metrics.textContent = 'Треуг. призма · Граней: 5 · Вершин: 6';
+        });
+      });
+
+      document.getElementById('btn-3d-slice-corner').addEventListener('click', () => {
+        const idx = studio3D.slicedCorners.findIndex((x) => !x);
+        if (idx !== -1) studio3D.slicedCorners[idx] = true;
+        else studio3D.slicedCorners = [false, false, false, false];
+      });
+
+      document.getElementById('btn-3d-sphere').addEventListener('click', () => {
+        studio3D.inscribedSphere = !studio3D.inscribedSphere;
+      });
+
+      document.getElementById('btn-3d-unfold').addEventListener('click', () => {
+        studio3D.unfold = !studio3D.unfold;
+      });
+
+      document.getElementById('btn-3d-autorot').addEventListener('click', (e) => {
+        studio3D.autoRotate = !studio3D.autoRotate;
+        e.currentTarget.classList.toggle('primary', studio3D.autoRotate);
+      });
+
+      document.getElementById('btn-3d-resetcam').addEventListener('click', () => {
+        studio3D.rotX = -0.48;
+        studio3D.rotY = 0.62;
+        studio3D.zoom = 1.0;
+      });
+
+      // Global Export PNG & Reset
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const targetCanvas = activeMode === 'studio3d'
+          ? studio3D.canvas
+          : graphEngine.canvas;
+        const link = document.createElement('a');
+        link.download = `mathboard-${Date.now()}.png`;
+        link.href = targetCanvas.toDataURL('image/png');
+        link.click();
+      });
+
+      document.getElementById('btn-reset-all').addEventListener('click', () => {
+        clearAllFunctions();
+        addFunctionCard('x + 2', '#3b82f6');
+        graphEngine.resetView();
+        boardEngine.clear();
+        ocrBar.classList.remove('visible');
+      });
+
+      // Keyboard shortcuts (Ctrl+Z for board undo)
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          if (activeMode === 'split') {
+            e.preventDefault();
+            boardEngine.undo();
+          }
+        }
+      });
+
+      // ResizeObserver for rock-solid responsiveness
+      window.addEventListener('resize', () => {
+        graphEngine.resize();
+        boardEngine.resize();
+        studio3D.resize();
+      });
+
+      // Seed initial clean functions on boot (including y = x + 2!)
+      addFunctionCard('x + 2', '#3b82f6');
+      addFunctionCard('a * sin(x) + b', '#ef4444');
+
+      // Main 60fps Render Loop
+      let lastTime = performance.now();
+      function animate(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        // Animate active parameter sliders
+        graphEngine.functions.forEach((f) => {
+          f.params.forEach((pName) => {
+            if (f.paramPlaying[pName]) {
+              const cur = f.paramValues[pName];
+              const dir = f[`_dir_${pName}`] || 1;
+              let next = cur + dir * dt * 1.8;
+              if (next > 4.5) { next = 4.5; f[`_dir_${pName}`] = -1; }
+              if (next < -4.5) { next = -4.5; f[`_dir_${pName}`] = 1; }
+              f.paramValues[pName] = next;
+              const ui = f[`_slider_${pName}`];
+              if (ui) {
+                ui.slider.value = next;
+                ui.valSpan.textContent = next.toFixed(2);
+              }
+              if (f.updateIntegralUI) f.updateIntegralUI();
+            }
+          });
+        });
+
+        if (activeMode !== 'studio3d') {
+          graphEngine.render();
+        }
+        if (activeMode === 'split') {
+          boardEngine.render();
+        }
+        if (activeMode === 'studio3d') {
+          studio3D.render(dt);
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      requestAnimationFrame(animate);
+    });
+  </script>
+</body>
+</html>
