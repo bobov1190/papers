@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transformer 3D — Photorealistic Studio & Inference</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Three.js r128 + OrbitControls + RoomEnvironment -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, #131620 0%, #08090c 72%, #040507 100%);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f4f4f5;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-panel {
+      background: rgba(13, 15, 20, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    /* Custom thin scrollbar for inspector */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+  </style>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Isolation Bar (Appears only when a module is isolated) -->
+  <div id="isolation-bar" class="fixed top-5 left-5 right-5 z-30 flex items-center justify-between pointer-events-none opacity-0 -translate-y-3 transition-all duration-300">
+    <button id="btn-back" class="pointer-events-auto glass-panel hover:bg-zinc-800/90 text-zinc-100 px-4 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2.5 transition active:scale-95 cursor-pointer">
+      <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+      </svg>
+      <span>Назад к схеме</span>
+      <span class="text-[10px] text-zinc-500 mono px-1.5 py-0.5 rounded bg-white/5">ESC</span>
+    </button>
+
+    <div class="pointer-events-auto glass-panel px-4 py-2 rounded-xl flex items-center gap-2.5">
+      <span id="iso-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_currentColor]"></span>
+      <span id="iso-header-title" class="text-xs sm:text-sm font-semibold tracking-tight text-zinc-100">Multi-Head Attention</span>
+    </div>
+  </div>
+
+  <!-- Right-Side Module Transformation Inspector (Visible ONLY in isolation mode) -->
+  <aside id="module-inspector" class="fixed top-20 right-5 bottom-24 w-[92vw] sm:w-[410px] z-20 glass-panel rounded-2xl p-5 flex flex-col gap-4 overflow-y-auto pointer-events-none opacity-0 translate-x-6 transition-all duration-300">
+    <div>
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span id="insp-stage-badge" class="text-[10px] uppercase tracking-widest font-semibold text-amber-400/90 mono">ENCODER · LAYER N</span>
+        <span id="insp-shape-badge" class="text-[11px] text-zinc-400 mono bg-white/5 px-2 py-0.5 rounded">Tensor [T × 512]</span>
+      </div>
+      <h2 id="insp-title" class="text-lg font-semibold text-white tracking-tight">Multi-Head Attention</h2>
+      <p id="insp-desc" class="text-xs text-zinc-400 leading-relaxed mt-1.5"></p>
+    </div>
+
+    <!-- Formula Box -->
+    <div class="rounded-xl bg-black/50 border border-white/5 px-3.5 py-2.5">
+      <div class="text-[10px] uppercase tracking-wider text-zinc-500 mb-1">Математическая операция</div>
+      <div id="insp-formula" class="mono text-xs text-zinc-200 overflow-x-auto whitespace-nowrap"></div>
+    </div>
+
+    <!-- Dynamic Transformation Content for User's Text -->
+    <div id="insp-dynamic-body" class="flex-1 flex flex-col gap-3.5 text-xs"></div>
+  </aside>
+
+  <!-- Minimal Bottom Prompt & Prediction Bar -->
+  <div id="prompt-dock" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 w-[94vw] max-w-3xl pointer-events-auto">
+    <div class="glass-panel rounded-2xl p-2 sm:p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+      <!-- Input Sequence -->
+      <div class="flex-1 flex items-center gap-2 bg-black/45 border border-white/5 focus-within:border-amber-400/40 rounded-xl px-3 py-2 transition">
+        <span class="text-[10px] uppercase tracking-wider font-semibold text-rose-400/90 mono shrink-0">Inputs</span>
+        <input
+          id="encoder-input"
+          type="text"
+          value="Attention is all you"
+          placeholder="Введите фразу для энкодера..."
+          class="w-full bg-transparent text-xs sm:text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none"
+        />
+      </div>
+
+      <!-- Predicted Output Pill -->
+      <div class="flex items-center justify-between sm:justify-start gap-2 bg-emerald-950/35 border border-emerald-500/20 rounded-xl px-3 py-2 shrink-0">
+        <span class="text-[10px] uppercase tracking-wider font-semibold text-emerald-400/90 mono">Next</span>
+        <span id="prediction-word" class="mono text-xs sm:text-sm font-semibold text-emerald-300">need</span>
+        <span id="prediction-prob" class="mono text-[11px] text-emerald-400/75">78.4%</span>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-run" class="flex-1 sm:flex-initial bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs px-4 py-2.5 rounded-xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 shadow-[0_0_20px_rgba(255,255,255,0.18)]">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+          <span>Запустить</span>
+        </button>
+        <button id="btn-step" title="Добавить предсказанное слово и сделать следующий шаг" class="bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 border border-white/10 font-medium text-xs px-3 py-2.5 rounded-xl transition active:scale-95 cursor-pointer mono">
+          + Токен
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * PHOTOREALISTIC 3D TRANSFORMER STUDIO & REAL-TIME INFERENCE ENGINE
+     * - PBR Studio Lighting via PMREMGenerator + RoomEnvironment + 3-point lights
+     * - Beveled Anodized Metal & Frosted Glass Hardware Modules
+     * - Live Tokenizer, Contextual Predictor & Step-by-Step Tensor Inspector
+     * ============================================================================
+     */
+
+    // --- 1. PHOTOREALISTIC MATERIAL PALETTE ---
+    const PALETTE = {
+      embedding: { fill: 0x451a26, trim: 0xf43f5e, emissive: 0x881337, dot: '#fb7185' },
+      attention: { fill: 0x422b12, trim: 0xf59e0b, emissive: 0x78350f, dot: '#fbbf24' },
+      addNorm:   { fill: 0x2d3816, trim: 0x84cc16, emissive: 0x3f6212, dot: '#a3e635' },
+      feedFwd:   { fill: 0x132e42, trim: 0x0ea5e9, emissive: 0x075985, dot: '#38bdf8' },
+      linear:    { fill: 0x22233d, trim: 0x818cf8, emissive: 0x3730a3, dot: '#a5b4fc' },
+      softmax:   { fill: 0x11362a, trim: 0x10b981, emissive: 0x065f46, dot: '#34d399' },
+      posEnc:    { fill: 0x1b1d24, trim: 0x94a3b8, emissive: 0x334155, dot: '#cbd5e1' },
+      ioNode:    { fill: 0x14161c, trim: 0x64748b, emissive: 0x1e293b, dot: '#94a3b8' }
+    };
+
+    // --- 2. EXACT TRANSFORMER ARCHITECTURE LAYOUT ---
+    const MODULE_CATALOG = [
+      // ENCODER (Left Tower)
+      {
+        id: 'inputs',
+        title: 'Inputs',
+        stage: 'ENCODER · ENTRY',
+        shapeStr: 'Tokens [T]',
+        formula: 'x = Tokenize(text) → [id₁, id₂, ..., id_T]',
+        desc: 'Входная последовательность разбивается на субслова и переводится в целочисленные индексы словаря (Vocabulary IDs).',
+        label: ['Inputs'],
+        colorKey: 'ioNode',
+        pos: [-2.55, -6.55, 0],
+        size: [2.5, 0.64, 0.78],
+        shape: 'pill'
+      },
+      {
+        id: 'input_embedding',
+        title: 'Input Embedding',
+        stage: 'ENCODER · EMBEDDING',
+        shapeStr: 'Matrix [T × 512]',
+        formula: 'E(x) = W_emb[x] · √d_model,   d_model = 512',
+        desc: 'Каждый индекс токена проецируется в плотный 512-мерный вектор смысловых признаков и масштабируется на √512.',
+        label: ['Input', 'Embedding'],
+        colorKey: 'embedding',
+        pos: [-2.55, -5.05, 0],
+        size: [2.8, 1.04, 0.96],
+        shape: 'box'
+      },
+      {
+        id: 'enc_pos_encoding',
+        title: 'Positional Encoding',
+        stage: 'ENCODER · POSITION',
+        shapeStr: 'Tensor [T × 512]',
+        formula: 'PE(pos, 2i) = sin(pos / 10000^(2i/d)),  PE(pos, 2i+1) = cos(...)',
+        desc: 'Так как Transformer обрабатывает все слова параллельно, синусоидальные волны разных частот кодируют порядок слов и прибавляются (⊕) к эмбеддингам.',
+        label: ['Positional', 'Encoding'],
+        colorKey: 'posEnc',
+        pos: [-4.38, -3.75, 0],
+        sumPos: [-2.55, -3.75, 0],
+        shape: 'pos_node'
+      },
+      {
+        id: 'enc_mha',
+        title: 'Multi-Head Attention (Encoder)',
+        stage: 'ENCODER · SELF-ATTENTION',
+        shapeStr: '8 Heads × [T × 64]',
+        formula: 'Attention(Q, K, V) = softmax(Q·Kᵀ / √d_k) · V',
+        desc: 'Каждое слово формирует запросы (Q), ключи (K) и значения (V), вычисляя контекстную связность со всеми остальными словами входной фразы.',
+        label: ['Multi-Head', 'Attention'],
+        colorKey: 'attention',
+        pos: [-2.55, -1.5, 0],
+        size: [2.8, 1.14, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'enc_add_norm_1',
+        title: 'Add & Norm (Encoder Attention)',
+        stage: 'ENCODER · RESIDUAL NORM',
+        shapeStr: 'Tensor [T × 512]',
+        formula: 'LayerNorm(x + Sublayer(x)) = γ · (x - μ)/σ + β',
+        desc: 'Складывает исходный вектор через обходную связь (Residual) с выходом внимания и стабилизирует распределение признаков (μ = 0, σ = 1).',
+        label: ['Add & Norm'],
+        colorKey: 'addNorm',
+        pos: [-2.55, -0.32, 0],
+        size: [2.8, 0.56, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'enc_ffn',
+        title: 'Feed Forward (Encoder)',
+        stage: 'ENCODER · POSITION-WISE MLP',
+        shapeStr: '[T × 512] → [T × 2048] → [T × 512]',
+        formula: 'FFN(x) = max(0, x·W₁ + b₁)·W₂ + b₂',
+        desc: 'Двухслойная полносвязная сеть с нелинейностью ReLU применяет нелинейное преобразование к каждому токену независимо.',
+        label: ['Feed', 'Forward'],
+        colorKey: 'feedFwd',
+        pos: [-2.55, 1.32, 0],
+        size: [2.8, 1.04, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'enc_add_norm_2',
+        title: 'Add & Norm (Encoder Output)',
+        stage: 'ENCODER · MEMORY OUT',
+        shapeStr: 'Memory [T × 512]',
+        formula: 'H_enc = LayerNorm(x + FFN(x))',
+        desc: 'Финальное контекстное представление энкодера. Передаётся по S-образной шине в декодер как матрица ключей (K) и значений (V).',
+        label: ['Add & Norm'],
+        colorKey: 'addNorm',
+        pos: [-2.55, 2.42, 0],
+        size: [2.8, 0.56, 0.98],
+        shape: 'box'
+      },
+
+      // DECODER (Right Tower)
+      {
+        id: 'outputs',
+        title: 'Outputs (shifted right)',
+        stage: 'DECODER · AUTOREGRESSIVE IN',
+        shapeStr: 'Shifted Tokens [T]',
+        formula: 'y_in = [<BOS>, y₁, y₂, ..., y_{T-1}]',
+        desc: 'Сдвинутая вправо последовательность уже сгенерированных токенов, на основе которой декодер предсказывает следующее слово.',
+        label: ['Outputs', '(shifted right)'],
+        colorKey: 'ioNode',
+        pos: [2.55, -6.55, 0],
+        size: [2.8, 0.82, 0.78],
+        shape: 'pill'
+      },
+      {
+        id: 'output_embedding',
+        title: 'Output Embedding',
+        stage: 'DECODER · EMBEDDING',
+        shapeStr: 'Matrix [T × 512]',
+        formula: 'E(y) = W_emb[y] · √d_model',
+        desc: 'Переводит сдвинутые токены декодера в 512-мерное векторное пространство.',
+        label: ['Output', 'Embedding'],
+        colorKey: 'embedding',
+        pos: [2.55, -5.05, 0],
+        size: [2.8, 1.04, 0.96],
+        shape: 'box'
+      },
+      {
+        id: 'dec_pos_encoding',
+        title: 'Positional Encoding (Decoder)',
+        stage: 'DECODER · POSITION',
+        shapeStr: 'Tensor [T × 512]',
+        formula: 'Z₀ = E(y) + PE(pos)',
+        desc: 'Добавляет позиционные гармоники к эмбеддингам декодера через сумматор ⊕.',
+        label: ['Positional', 'Encoding'],
+        colorKey: 'posEnc',
+        pos: [4.38, -3.75, 0],
+        sumPos: [2.55, -3.75, 0],
+        shape: 'pos_node'
+      },
+      {
+        id: 'dec_masked_mha',
+        title: 'Masked Multi-Head Attention',
+        stage: 'DECODER · CAUSAL ATTENTION',
+        shapeStr: 'Masked [T × T]',
+        formula: 'softmax((Q·Kᵀ + M_causal) / √d_k) · V,  M_{i<j} = -∞',
+        desc: 'Каузальная маска (-∞) запрещает текущему слову подглядывать в будущие позиции справа, сохраняя авторегрессивность.',
+        label: ['Masked', 'Multi-Head', 'Attention'],
+        colorKey: 'attention',
+        pos: [2.55, -1.38, 0],
+        size: [2.8, 1.38, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'dec_add_norm_1',
+        title: 'Add & Norm (Decoder Masked)',
+        stage: 'DECODER · RESIDUAL NORM',
+        shapeStr: 'Tensor [T × 512]',
+        formula: 'LayerNorm(z + MaskedMHA(z))',
+        desc: 'Остаточное сложение и нормализация после каузального внимания.',
+        label: ['Add & Norm'],
+        colorKey: 'addNorm',
+        pos: [2.55, -0.05, 0],
+        size: [2.8, 0.56, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'dec_cross_mha',
+        title: 'Multi-Head Attention (Cross)',
+        stage: 'DECODER · ENCODER-DECODER BRIDGE',
+        shapeStr: 'Cross [T_dec × T_enc]',
+        formula: 'Attention(Q_dec, K_enc, V_enc)',
+        desc: 'Ключевой мост: декодер формирует запрос Q, а ключи K и значения V поступают напрямую из выхода энкодера.',
+        label: ['Multi-Head', 'Attention'],
+        colorKey: 'attention',
+        pos: [2.55, 1.42, 0],
+        size: [2.8, 1.14, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'dec_add_norm_2',
+        title: 'Add & Norm (Decoder Cross)',
+        stage: 'DECODER · RESIDUAL NORM',
+        shapeStr: 'Tensor [T × 512]',
+        formula: 'LayerNorm(z + CrossMHA(z, H_enc))',
+        desc: 'Объединяет контекст энкодера и состояние декодера с нормализацией слоя.',
+        label: ['Add & Norm'],
+        colorKey: 'addNorm',
+        pos: [2.55, 2.58, 0],
+        size: [2.8, 0.56, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'dec_ffn',
+        title: 'Feed Forward (Decoder)',
+        stage: 'DECODER · POSITION-WISE MLP',
+        shapeStr: '[T × 512] → [T × 2048] → [T × 512]',
+        formula: 'FFN(z) = max(0, z·W₁ + b₁)·W₂ + b₂',
+        desc: 'Позиционно-независимое нелинейное преобразование признаков перед финальной проекцией.',
+        label: ['Feed', 'Forward'],
+        colorKey: 'feedFwd',
+        pos: [2.55, 4.15, 0],
+        size: [2.8, 1.04, 0.98],
+        shape: 'box'
+      },
+      {
+        id: 'dec_add_norm_3',
+        title: 'Add & Norm (Decoder Output)',
+        stage: 'DECODER · HIDDEN STATE',
+        shapeStr: 'Tensor [T × 512]',
+        formula: 'H_dec = LayerNorm(z + FFN(z))',
+        desc: 'Итоговый скрытый вектор декодера для последней позиции последовательности.',
+        label: ['Add & Norm'],
+        colorKey: 'addNorm',
+        pos: [2.55, 5.25, 0],
+        size: [2.8, 0.56, 0.98],
+        shape: 'box'
+      },
+
+      // OUTPUT HEAD
+      {
+        id: 'linear',
+        title: 'Linear',
+        stage: 'OUTPUT HEAD · LOGITS PROJECTION',
+        shapeStr: '[512] → [V = 32,000]',
+        formula: 'logits = H_dec[-1] · W_vocab + b',
+        desc: 'Линейный слой проецирует 512-мерный вектор в логиты (сырые оценки) по всему словарю кандидатов.',
+        label: ['Linear'],
+        colorKey: 'linear',
+        pos: [2.55, 6.35, 0],
+        size: [2.8, 0.6, 0.96],
+        shape: 'box'
+      },
+      {
+        id: 'softmax',
+        title: 'Softmax',
+        stage: 'OUTPUT HEAD · PROBABILITY DIST',
+        shapeStr: 'Probs ∑ P(wᵢ) = 1.0',
+        formula: 'P(wᵢ) = exp(zᵢ / T) / ∑ⱼ exp(zⱼ / T)',
+        desc: 'Преобразует логиты в нормированное распределение вероятностей от 0% до 100%.',
+        label: ['Softmax'],
+        colorKey: 'softmax',
+        pos: [2.55, 7.42, 0],
+        size: [2.8, 0.6, 0.96],
+        shape: 'box'
+      },
+      {
+        id: 'output_probs',
+        title: 'Output Probabilities',
+        stage: 'PREDICTION · NEXT TOKEN',
+        shapeStr: 'argmax P(w | x)',
+        formula: 'w_next = argmax_w P(w | context)',
+        desc: 'Финальный выбор наиболее вероятного следующего токена на основе распределения Softmax.',
+        label: ['Output', 'Probabilities'],
+        colorKey: 'ioNode',
+        pos: [2.55, 8.75, 0],
+        size: [2.85, 0.84, 0.78],
+        shape: 'pill'
+      }
+    ];
+
+    // --- 3. REALISTIC NLP & TRANSFORMER INFERENCE SIMULATION ---
+
+    const CONTEXT_RULES = [
+      { match: /attention is all you$/i, candidates: [['need', 0.81], ['want', 0.08], ['have', 0.05], ['know', 0.04], ['see', 0.02]] },
+      { match: /attention is all$/i, candidates: [['you', 0.86], ['we', 0.06], ['that', 0.04], ['they', 0.02], ['it', 0.02]] },
+      { match: /attention is$/i, candidates: [['all', 0.74], ['the', 0.11], ['a', 0.07], ['needed', 0.05], ['key', 0.03]] },
+      { match: /hello|hi|hey/i, candidates: [['world', 0.54], ['there', 0.22], ['friend', 0.11], ['everyone', 0.08], ['AI', 0.05]] },
+      { match: /machine|deep|neural/i, candidates: [['learning', 0.62], ['network', 0.19], ['architecture', 0.09], ['models', 0.06], ['intelligence', 0.04]] },
+      { match: /the quick brown/i, candidates: [['fox', 0.89], ['dog', 0.05], ['bear', 0.03], ['horse', 0.02], ['cat', 0.01]] },
+      { match: /to be or not to/i, candidates: [['be', 0.94], ['do', 0.03], ['go', 0.01], ['see', 0.01], ['live', 0.01]] },
+      { match: /привет|здравствуй/i, candidates: [['мир', 0.58], ['друг', 0.19], ['коллега', 0.11], ['нейросеть', 0.07], ['всем', 0.05]] },
+      { match: /искусственный/i, candidates: [['интеллект', 0.88], ['разум', 0.06], ['свет', 0.03], ['мир', 0.02], ['алгоритм', 0.01]] },
+      { match: /нейронная/i, candidates: [['сеть', 0.87], ['модель', 0.06], ['архитектура', 0.04], ['связь', 0.02], ['система', 0.01]] },
+      { match: /трансформер|модель/i, candidates: [['предсказывает', 0.44], ['работает', 0.24], ['обрабатывает', 0.15], ['внимания', 0.10], ['обучается', 0.07]] }
+    ];
+
+    const FALLBACK_EN = ['network', 'model', 'token', 'vector', 'context', 'layer', 'sequence', 'future', 'system', 'meaning', 'space', 'attention'];
+    const FALLBACK_RU = ['токен', 'вектор', 'смысл', 'контекст', 'модель', 'внимание', 'система', 'поток', 'ответ', 'следующий', 'слой', 'мир'];
+
+    let inferenceState = {
+      rawText: 'Attention is all you',
+      tokens: [],
+      tokenIds: [],
+      embeddings: [],
+      posEncodings: [],
+      encSelfAttn: [],
+      encFfn: [],
+      decTokens: [],
+      decMaskedAttn: [],
+      crossAttn: [],
+      candidates: [],
+      predictedWord: 'need',
+      predictedProb: 0.81
+    };
+
+    function deterministicHash(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0);
+    }
+
+    function computeTransformerPass(inputText) {
+      const cleaned = (inputText || '').trim() || 'Attention is all you';
+      const rawTokens = cleaned.split(/\s+/).slice(0, 8);
+      const isCyrillic = /[а-яА-ЯёЁ]/.test(cleaned);
+
+      const tokenIds = rawTokens.map(t => (deterministicHash(t.toLowerCase()) % 31800) + 100);
+
+      // Generate deterministic 6-dim preview of d_model=512 vectors
+      const embeddings = rawTokens.map((tok, idx) => {
+        const seed = tokenIds[idx];
+        return Array.from({ length: 6 }, (_, d) => {
+          const val = Math.sin(seed * 0.013 + d * 1.7) * 1.4;
+          return Number(val.toFixed(2));
+        });
+      });
+
+      // Sinusoidal Positional Encoding preview
+      const posEncodings = rawTokens.map((_, pos) => {
+        return Array.from({ length: 6 }, (_, i) => {
+          const freq = pos / Math.pow(10000, (2 * Math.floor(i / 2)) / 6);
+          const val = i % 2 === 0 ? Math.sin(freq) : Math.cos(freq);
+          return Number(val.toFixed(2));
+        });
+      });
+
+      // Encoder Self-Attention matrix [T x T]
+      const T = rawTokens.length;
+      const encSelfAttn = Array.from({ length: T }, (_, i) => {
+        const rowRaw = Array.from({ length: T }, (__, j) => {
+          const sim = Math.cos((tokenIds[i] - tokenIds[j]) * 0.004) + (i === j ? 0.9 : 0.25);
+          return Math.exp(sim * 1.3);
+        });
+        const sum = rowRaw.reduce((a, b) => a + b, 0);
+        return rowRaw.map(v => Number((v / sum).toFixed(2)));
+      });
+
+      // Decoder shifted tokens [<BOS>, ...tokens]
+      const decTokens = ['<BOS>', ...rawTokens];
+      const Td = decTokens.length;
+
+      // Causal Masked Self-Attention [Td x Td]
+      const decMaskedAttn = Array.from({ length: Td }, (_, i) => {
+        const rowRaw = Array.from({ length: Td }, (__, j) => {
+          if (j > i) return 0; // Masked (-inf)
+          const w = Math.exp(1.1 - (i - j) * 0.25 + ((tokenIds[j % T] % 7) * 0.08));
+          return w;
+        });
+        const sum = rowRaw.reduce((a, b) => a + b, 0) || 1;
+        return rowRaw.map((v, j) => (j > i ? null : Number((v / sum).toFixed(2))));
+      });
+
+      // Cross-Attention [Td x T] (Decoder queries attending to Encoder keys)
+      const crossAttn = Array.from({ length: Td }, (_, i) => {
+        const rowRaw = Array.from({ length: T }, (__, j) => {
+          const focus = j === Math.min(i, T - 1) ? 1.45 : 0.35;
+          const jitter = ((deterministicHash(decTokens[i] + rawTokens[j]) % 100) / 100) * 0.65;
+          return Math.exp(focus + jitter);
+        });
+        const sum = rowRaw.reduce((a, b) => a + b, 0);
+        return rowRaw.map(v => Number((v / sum).toFixed(2)));
+      });
+
+      // Next-Token Prediction
+      let candidates = null;
+      for (const rule of CONTEXT_RULES) {
+        if (rule.match.test(cleaned)) {
+          // Add slight live variation on repeated runs
+          const jitter = (Math.random() - 0.5) * 0.04;
+          const p0 = Math.min(0.92, Math.max(0.55, rule.candidates[0][1] + jitter));
+          const rem = 1 - p0;
+          const restSum = rule.candidates.slice(1).reduce((s, c) => s + c[1], 0);
+          candidates = rule.candidates.map(([word, p], idx) => {
+            const prob = idx === 0 ? p0 : (p / restSum) * rem;
+            return { word, prob, logit: Number((Math.log(prob) + 8.5).toFixed(2)) };
+          });
+          break;
+        }
+      }
+
+      if (!candidates) {
+        const pool = isCyrillic ? FALLBACK_RU : FALLBACK_EN;
+        const baseHash = deterministicHash(cleaned.toLowerCase());
+        const chosen = [];
+        for (let k = 0; k < 5; k++) {
+          const idx = (baseHash + k * 7 + Math.floor(Math.random() * 3)) % pool.length;
+          let w = pool[idx];
+          if (chosen.includes(w)) w = pool[(idx + 1) % pool.length];
+          chosen.push(w);
+        }
+        const rawWeights = [3.4, 2.1, 1.4, 0.9, 0.4].map(w => Math.exp(w + (Math.random() - 0.5) * 0.35));
+        const wSum = rawWeights.reduce((a, b) => a + b, 0);
+        candidates = chosen.map((word, idx) => {
+          const prob = rawWeights[idx] / wSum;
+          return { word, prob, logit: Number((Math.log(prob) + 8.2).toFixed(2)) };
+        });
+      }
+
+      inferenceState = {
+        rawText: cleaned,
+        tokens: rawTokens,
+        tokenIds,
+        embeddings,
+        posEncodings,
+        encSelfAttn,
+        decTokens,
+        decMaskedAttn,
+        crossAttn,
+        candidates,
+        predictedWord: candidates[0].word,
+        predictedProb: candidates[0].prob
+      };
+
+      updatePredictionUI();
+      update3DIOLabels();
+      if (isolatedModuleId) {
+        renderInspectorContent(isolatedModuleId);
+        rebuildIsolated3DVisuals(isolatedModuleId);
+      }
+    }
+
+    function updatePredictionUI() {
+      const wordEl = document.getElementById('prediction-word');
+      const probEl = document.getElementById('prediction-prob');
+      wordEl.textContent = inferenceState.predictedWord;
+      probEl.textContent = `${(inferenceState.predictedProb * 100).toFixed(1)}%`;
+    }
+
+    // --- 4. THREE.JS SCENE, PBR ENVIRONMENT & LIGHTING ---
+
+    let scene, camera, renderer, controls;
+    let hoveredModuleId = null;
+    let isolatedModuleId = null;
+
+    const moduleGroups = new Map();
+    const moduleMeshes = new Map();
+    const moduleEdges = new Map();
+    const moduleLabelMeshes = new Map();
+    const interactiveMeshes = [];
+    const contextObjects = [];
+    const conduitCurves = [];
+    const activePulses = [];
+    let isolatedVisualGroup = null;
+
+    const DEFAULT_CAM_POS = new THREE.Vector3(0, 1.1, 24.8);
+    const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 1.1, 0);
+    let targetCamPos = DEFAULT_CAM_POS.clone();
+    let targetLookAt = DEFAULT_CAM_TARGET.clone();
+    let isCameraAnimating = false;
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function init() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+      camera.position.copy(DEFAULT_CAM_POS);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      // Photorealistic studio environment reflections (PMREM)
+      if (THREE.RoomEnvironment) {
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        pmremGenerator.compileEquirectangularShader();
+        const envTex = pmremGenerator.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+        scene.environment = envTex;
+      }
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.minDistance = 2.6;
+      controls.maxDistance = 44;
+      controls.addEventListener('start', () => { isCameraAnimating = false; });
+
+      setupPhotorealisticLighting();
+      buildArchitecture();
+      setupEvents();
+      computeTransformerPass(document.getElementById('encoder-input').value);
+      triggerSignalWave();
+    }
+
+    function setupPhotorealisticLighting() {
+      // Soft hemisphere studio bounce
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x090a0f, 0.55);
+      scene.add(hemi);
+
+      // Key warm-white studio spotlight with soft shadows
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
+      keyLight.position.set(9, 16, 18);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 2;
+      keyLight.shadow.camera.far = 45;
+      const d = 12;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      // Cool cyan/blue rim light from back-left for metallic specular highlights
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.85);
+      rimLight.position.set(-14, 6, -14);
+      scene.add(rimLight);
+
+      // Subtle warm bottom bounce light
+      const fillLight = new THREE.PointLight(0xf59e0b, 0.45, 30);
+      fillLight.position.set(0, -9, 10);
+      scene.add(fillLight);
+    }
+
+    // --- 5. HARDWARE GEOMETRY & HIGH-DPI LABEL HELPERS ---
+
+    function createRoundedBoxGeometry(width, height, depth, radius = 0.13) {
+      const bevel = 0.032;
+      const w = Math.max(0.05, width - bevel * 2);
+      const h = Math.max(0.05, height - bevel * 2);
+      const d = Math.max(0.05, depth - bevel * 2);
+      const r = Math.min(radius, w / 2, h / 2);
+
+      const shape = new THREE.Shape();
+      const x = -w / 2;
+      const y = -h / 2;
+
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + w - r, y);
+      shape.quadraticCurveTo(x + w, y, x + w, y + r);
+      shape.lineTo(x + w, y + h - r);
+      shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      shape.lineTo(x + r, y + h);
+      shape.quadraticCurveTo(x, y + h, x, y + h - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+
+      const geom = new THREE.ExtrudeGeometry(shape, {
+        steps: 1,
+        depth: d,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 4
+      });
+      geom.center();
+      return geom;
+    }
+
+    function createLabelTexture(lines, planeWidth, planeHeight, fontPx = 120, textColor = '#f8fafc', subText = null) {
+      const aspect = planeWidth / planeHeight;
+      const canvasH = 512;
+      const canvasW = Math.max(256, Math.round(canvasH * aspect));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvasW, canvasH);
+      ctx.fillStyle = textColor;
+      ctx.font = `600 ${fontPx}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const lineHeight = fontPx * 1.22;
+      const totalH = (lines.length - 1) * lineHeight + (subText ? fontPx * 0.85 : 0);
+      const startY = canvasH / 2 - totalH / 2;
+
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, canvasW / 2, startY + idx * lineHeight);
+      });
+
+      if (subText) {
+        ctx.fillStyle = '#34d399';
+        ctx.font = `600 ${Math.round(fontPx * 0.72)}px "JetBrains Mono", monospace`;
+        ctx.fillText(subText, canvasW / 2, startY + lines.length * lineHeight + 12);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createLabelPlane(lines, planeWidth, planeHeight, fontPx = 120, textColor = '#f8fafc', subText = null) {
+      const tex = createLabelTexture(lines, planeWidth, planeHeight, fontPx, textColor, subText);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false
+      });
+      const geom = new THREE.PlaneGeometry(planeWidth, planeHeight);
+      return new THREE.Mesh(geom, mat);
+    }
+
+    function update3DIOLabels() {
+      // Update Input pill with live snippet
+      const inLabel = moduleLabelMeshes.get('inputs');
+      if (inLabel) {
+        const snippet = inferenceState.tokens.slice(0, 3).join(' ') + (inferenceState.tokens.length > 3 ? '…' : '');
+        const newTex = createLabelTexture(['Inputs'], 2.3, 0.56, 130, '#e2e8f0', `"${snippet}"`);
+        inLabel.front.material.map.dispose();
+        inLabel.front.material.map = newTex;
+        inLabel.back.material.map = newTex;
+      }
+
+      // Update Output Probabilities pill with predicted word
+      const outLabel = moduleLabelMeshes.get('output_probs');
+      if (outLabel) {
+        const predStr = `→ "${inferenceState.predictedWord}" (${(inferenceState.predictedProb * 100).toFixed(0)}%)`;
+        const newTex = createLabelTexture(['Output Probabilities'], 2.65, 0.72, 118, '#f8fafc', predStr);
+        outLabel.front.material.map.dispose();
+        outLabel.front.material.map = newTex;
+        outLabel.back.material.map = newTex;
+      }
+    }
+
+    function createSineSymbolTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#14171f';
+      ctx.beginPath();
+      ctx.arc(256, 256, 244, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(256, 256, 230, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 16;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const t = i / 100;
+        const x = 100 + t * 312;
+        const y = 256 - Math.sin(t * Math.PI * 2) * 88;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createPlusSymbolTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#14171f';
+      ctx.beginPath();
+      ctx.arc(128, 128, 120, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(128, 128, 112, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 13;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(128, 68);
+      ctx.lineTo(128, 188);
+      ctx.moveTo(68, 128);
+      ctx.lineTo(188, 128);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    // --- 6. BUILD 3D MODULES, GLASS CASINGS & OPTICAL PIPES ---
+
+    function buildArchitecture() {
+      MODULE_CATALOG.forEach((mod) => {
+        const group = new THREE.Group();
+        group.position.set(...mod.pos);
+        group.userData = {
+          moduleId: mod.id,
+          basePos: new THREE.Vector3(...mod.pos)
+        };
+
+        const colors = PALETTE[mod.colorKey];
+
+        if (mod.shape === 'box' || mod.shape === 'pill') {
+          const [w, h, d] = mod.size;
+          const cornerRadius = mod.shape === 'pill' ? h * 0.42 : 0.13;
+          const geom = createRoundedBoxGeometry(w, h, d, cornerRadius);
+
+          // Photorealistic Physical Material (anodized satin metal + clearcoat lacquer)
+          const bodyMat = new THREE.MeshPhysicalMaterial({
+            color: colors.fill,
+            roughness: 0.28,
+            metalness: 0.42,
+            clearcoat: 0.65,
+            clearcoatRoughness: 0.18,
+            emissive: colors.emissive,
+            emissiveIntensity: 0.18
+          });
+
+          const mesh = new THREE.Mesh(geom, bodyMat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData = { moduleId: mod.id, baseEmissive: 0.18 };
+          group.add(mesh);
+          interactiveMeshes.push(mesh);
+          moduleMeshes.set(mod.id, mesh);
+
+          // Metallic specular rim outline
+          const edgesGeom = new THREE.EdgesGeometry(geom, 24);
+          const edgeMat = new THREE.LineBasicMaterial({
+            color: colors.trim,
+            transparent: true,
+            opacity: mod.shape === 'pill' ? 0.62 : 0.85
+          });
+          const edgeLines = new THREE.LineSegments(edgesGeom, edgeMat);
+          edgeLines.userData = { baseOpacity: edgeMat.opacity };
+          group.add(edgeLines);
+          moduleEdges.set(mod.id, edgeLines);
+
+          // High-DPI flat label planes on front and back faces
+          const fontPx = mod.label.length >= 3 ? 110 : (mod.label.length === 2 ? 126 : 170);
+          const textColor = mod.shape === 'pill' ? '#e2e8f0' : '#f8fafc';
+
+          const frontLabel = createLabelPlane(mod.label, w * 0.92, h * 0.86, fontPx, textColor);
+          frontLabel.position.z = d / 2 + 0.012;
+          group.add(frontLabel);
+
+          const backLabel = createLabelPlane(mod.label, w * 0.92, h * 0.86, fontPx, textColor);
+          backLabel.position.z = -(d / 2 + 0.012);
+          backLabel.rotation.y = Math.PI;
+          group.add(backLabel);
+
+          moduleLabelMeshes.set(mod.id, { front: frontLabel, back: backLabel });
+
+        } else if (mod.shape === 'pos_node') {
+          const discRadius = 0.41;
+          const discDepth = 0.36;
+          const discGeom = new THREE.CylinderGeometry(discRadius, discRadius, discDepth, 40);
+          discGeom.rotateX(Math.PI / 2);
+
+          const rimMat = new THREE.MeshPhysicalMaterial({
+            color: 0x262934,
+            roughness: 0.25,
+            metalness: 0.65,
+            clearcoat: 0.5
+          });
+          const discMesh = new THREE.Mesh(discGeom, rimMat);
+          discMesh.castShadow = true;
+          discMesh.userData = { moduleId: mod.id };
+          group.add(discMesh);
+          interactiveMeshes.push(discMesh);
+
+          const sineTex = createSineSymbolTexture();
+          const sineMat = new THREE.MeshBasicMaterial({ map: sineTex, transparent: true, depthWrite: false });
+          const sinePlaneGeom = new THREE.PlaneGeometry(discRadius * 1.96, discRadius * 1.96);
+
+          const sineFront = new THREE.Mesh(sinePlaneGeom, sineMat);
+          sineFront.position.z = discDepth / 2 + 0.012;
+          group.add(sineFront);
+
+          const sineBack = new THREE.Mesh(sinePlaneGeom, sineMat);
+          sineBack.position.z = -(discDepth / 2 + 0.012);
+          sineBack.rotation.y = Math.PI;
+          group.add(sineBack);
+
+          const ringGeom = new THREE.RingGeometry(discRadius, discRadius + 0.036, 40);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: 0x94a3b8,
+            transparent: true,
+            opacity: 0.7,
+            side: THREE.DoubleSide
+          });
+          const ringMesh = new THREE.Mesh(ringGeom, ringMat);
+          ringMesh.position.z = discDepth / 2 + 0.014;
+          ringMesh.userData = { baseOpacity: 0.7 };
+          group.add(ringMesh);
+          moduleEdges.set(mod.id, ringMesh);
+
+          // "+" Adder Node
+          const relSumX = mod.sumPos[0] - mod.pos[0];
+          const plusRadius = 0.24;
+          const plusDepth = 0.34;
+          const plusGeom = new THREE.CylinderGeometry(plusRadius, plusRadius, plusDepth, 32);
+          plusGeom.rotateX(Math.PI / 2);
+          const plusMesh = new THREE.Mesh(plusGeom, rimMat);
+          plusMesh.position.set(relSumX, 0, 0);
+          plusMesh.userData = { moduleId: mod.id };
+          group.add(plusMesh);
+          interactiveMeshes.push(plusMesh);
+
+          const plusTex = createPlusSymbolTexture();
+          const plusMat = new THREE.MeshBasicMaterial({ map: plusTex, transparent: true, depthWrite: false });
+          const plusPlaneGeom = new THREE.PlaneGeometry(plusRadius * 1.96, plusRadius * 1.96);
+
+          const plusFront = new THREE.Mesh(plusPlaneGeom, plusMat);
+          plusFront.position.set(relSumX, 0, plusDepth / 2 + 0.012);
+          group.add(plusFront);
+
+          const plusBack = new THREE.Mesh(plusPlaneGeom, plusMat);
+          plusBack.position.set(relSumX, 0, -(plusDepth / 2 + 0.012));
+          plusBack.rotation.y = Math.PI;
+          group.add(plusBack);
+
+          // Metallic link bar
+          const barLen = Math.abs(relSumX) - discRadius - plusRadius;
+          const barGeom = new THREE.CylinderGeometry(0.036, 0.036, barLen, 14);
+          barGeom.rotateZ(Math.PI / 2);
+          const barMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.75 });
+          const barMesh = new THREE.Mesh(barGeom, barMat);
+          barMesh.position.set(relSumX > 0 ? discRadius + barLen / 2 : -(discRadius + barLen / 2), 0, 0);
+          group.add(barMesh);
+
+          const textPlane = createLabelPlane(['Positional', 'Encoding'], 2.05, 0.85, 130, '#cbd5e1');
+          textPlane.position.set(relSumX > 0 ? -1.52 : 1.52, 0, 0.05);
+          group.add(textPlane);
+        }
+
+        scene.add(group);
+        moduleGroups.set(mod.id, group);
+      });
+
+      buildNxGlassCages();
+      buildSignalPipes();
+    }
+
+    function buildNxGlassCages() {
+      createNxCage({
+        center: [-2.82, 0.45, -0.04],
+        width: 4.15,
+        height: 5.35,
+        depth: 1.54,
+        labelPos: [-5.38, 0.45, 0]
+      });
+
+      createNxCage({
+        center: [2.82, 1.92, -0.04],
+        width: 4.15,
+        height: 8.15,
+        depth: 1.54,
+        labelPos: [5.38, 1.92, 0]
+      });
+    }
+
+    function createNxCage({ center, width, height, depth, labelPos }) {
+      const cageGroup = new THREE.Group();
+
+      const boxGeom = createRoundedBoxGeometry(width, height, depth, 0.34);
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e2433,
+        transparent: true,
+        opacity: 0.26,
+        roughness: 0.15,
+        metalness: 0.1,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.1,
+        depthWrite: false
+      });
+      const volumeMesh = new THREE.Mesh(boxGeom, glassMat);
+      volumeMesh.position.set(...center);
+      cageGroup.add(volumeMesh);
+
+      const edgesGeom = new THREE.EdgesGeometry(boxGeom, 24);
+      const borderLines = new THREE.LineSegments(
+        edgesGeom,
+        new THREE.LineBasicMaterial({ color: 0x3b4254, transparent: true, opacity: 0.75 })
+      );
+      borderLines.position.set(...center);
+      cageGroup.add(borderLines);
+
+      const nxFront = createLabelPlane(['N×'], 1.1, 0.7, 210, '#94a3b8');
+      nxFront.position.set(labelPos[0], labelPos[1], 0.02);
+      cageGroup.add(nxFront);
+
+      const nxBack = createLabelPlane(['N×'], 1.1, 0.7, 210, '#94a3b8');
+      nxBack.position.set(labelPos[0], labelPos[1], -0.02);
+      nxBack.rotation.y = Math.PI;
+      cageGroup.add(nxBack);
+
+      scene.add(cageGroup);
+      contextObjects.push(cageGroup);
+    }
+
+    function buildSignalPipes() {
+      const pipeMat = new THREE.MeshPhysicalMaterial({
+        color: 0x8b95a5,
+        roughness: 0.22,
+        metalness: 0.75,
+        clearcoat: 0.6
+      });
+
+      function addPipe(points, stageOrder, hasArrow = true, colorHex = 0x38bdf8, targetModId = null) {
+        const vecs = points.map(p => new THREE.Vector3(...p));
+        const curve = new THREE.CatmullRomCurve3(vecs, false, 'catmullrom', 0.12);
+        const tubeGeom = new THREE.TubeGeometry(curve, 44, 0.034, 12, false);
+        const tubeMesh = new THREE.Mesh(tubeGeom, pipeMat);
+        tubeMesh.castShadow = true;
+        scene.add(tubeMesh);
+        contextObjects.push(tubeMesh);
+
+        conduitCurves.push({ curve, stageOrder, colorHex, targetModId });
+
+        if (hasArrow) {
+          const endPt = curve.getPoint(1);
+          const tangent = curve.getTangent(1).normalize();
+          const coneGeom = new THREE.ConeGeometry(0.1, 0.24, 16);
+          const coneMesh = new THREE.Mesh(coneGeom, pipeMat);
+          coneMesh.position.copy(endPt);
+          coneMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+          scene.add(coneMesh);
+          contextObjects.push(coneMesh);
+        }
+      }
+
+      // Stage 0: Encoder Input -> Embedding -> PosEnc
+      addPipe([[-2.55, -6.20, 0], [-2.55, -5.60, 0]], 0, true, 0xfb7185, 'input_embedding');
+      addPipe([[-2.55, -4.50, 0], [-2.55, -4.02, 0]], 0, true, 0xcbd5e1, 'enc_pos_encoding');
+
+      // Stage 1: Encoder Self-Attention (Q, K, V) + Residual 1
+      addPipe([[-2.55, -3.48, 0], [-2.55, -2.12, 0]], 1, true, 0xfbbf24, 'enc_mha');
+      addPipe([[-2.55, -2.96, 0], [-3.1, -2.86, 0], [-3.4, -2.56, 0], [-3.4, -2.12, 0]], 1, true, 0xfbbf24);
+      addPipe([[-2.55, -2.96, 0], [-2.0, -2.86, 0], [-1.7, -2.56, 0], [-1.7, -2.12, 0]], 1, true, 0xfbbf24);
+      addPipe([[-2.55, -3.16, 0], [-4.18, -3.16, 0], [-4.38, -2.96, 0], [-4.38, -0.52, 0], [-4.18, -0.32, 0], [-3.98, -0.32, 0]], 1, true, 0xa3e635, 'enc_add_norm_1');
+      addPipe([[-2.55, -0.90, 0], [-2.55, -0.64, 0]], 1, true, 0xa3e635);
+
+      // Stage 2: Encoder FFN + Residual 2
+      addPipe([[-2.55, -0.02, 0], [-2.55, 0.76, 0]], 2, true, 0x38bdf8, 'enc_ffn');
+      addPipe([[-2.55, 0.28, 0], [-4.18, 0.28, 0], [-4.38, 0.48, 0], [-4.38, 2.22, 0], [-4.18, 2.42, 0], [-3.98, 2.42, 0]], 2, true, 0xa3e635, 'enc_add_norm_2');
+      addPipe([[-2.55, 1.86, 0], [-2.55, 2.10, 0]], 2, true, 0xa3e635);
+
+      // Stage 3: Cross-Attention S-Bridge (Encoder -> Decoder K, V)
+      const bridge = [
+        [-2.55, 2.72, 0],
+        [-2.55, 3.48, 0],
+        [-2.30, 3.72, 0],
+        [-0.35, 3.72, 0],
+        [-0.10, 3.44, 0],
+        [-0.10, 0.62, 0],
+        [0.15, 0.38, 0]
+      ];
+      addPipe([...bridge, [1.50, 0.38, 0], [1.70, 0.56, 0], [1.70, 0.80, 0]], 3, true, 0xfbbf24, 'dec_cross_mha');
+      addPipe([[0.15, 0.38, 0], [2.35, 0.38, 0], [2.55, 0.56, 0], [2.55, 0.80, 0]], 3, true, 0xfbbf24);
+
+      // Stage 2 (Parallel): Decoder Input -> Masked Attention
+      addPipe([[2.55, -6.10, 0], [2.55, -5.60, 0]], 1, true, 0xfb7185, 'output_embedding');
+      addPipe([[2.55, -4.50, 0], [2.55, -4.02, 0]], 1, true, 0xcbd5e1, 'dec_pos_encoding');
+      addPipe([[2.55, -3.48, 0], [2.55, -2.12, 0]], 2, true, 0xfbbf24, 'dec_masked_mha');
+      addPipe([[2.55, -2.96, 0], [2.0, -2.86, 0], [1.7, -2.56, 0], [1.7, -2.12, 0]], 2, true, 0xfbbf24);
+      addPipe([[2.55, -2.96, 0], [3.1, -2.86, 0], [3.4, -2.56, 0], [3.4, -2.12, 0]], 2, true, 0xfbbf24);
+      addPipe([[2.55, -3.16, 0], [4.18, -3.16, 0], [4.38, -2.96, 0], [4.38, -0.25, 0], [4.18, -0.05, 0], [3.98, -0.05, 0]], 2, true, 0xa3e635, 'dec_add_norm_1');
+      addPipe([[2.55, -0.66, 0], [2.55, -0.38, 0]], 2, true, 0xa3e635);
+
+      // Stage 3: Decoder Q -> Cross-Attention
+      addPipe([[2.55, 0.25, 0], [2.55, 0.44, 0], [3.20, 0.54, 0], [3.40, 0.70, 0], [3.40, 0.80, 0]], 3, true, 0xfbbf24);
+      addPipe([[2.55, 0.34, 0], [4.18, 0.34, 0], [4.38, 0.54, 0], [4.38, 2.38, 0], [4.18, 2.58, 0], [3.98, 2.58, 0]], 3, true, 0xa3e635, 'dec_add_norm_2');
+      addPipe([[2.55, 2.02, 0], [2.55, 2.26, 0]], 3, true, 0xa3e635);
+
+      // Stage 4: Decoder FFN -> Linear -> Softmax -> Prediction
+      addPipe([[2.55, 2.88, 0], [2.55, 3.58, 0]], 4, true, 0x38bdf8, 'dec_ffn');
+      addPipe([[2.55, 3.16, 0], [4.18, 3.16, 0], [4.38, 3.36, 0], [4.38, 5.05, 0], [4.18, 5.25, 0], [3.98, 5.25, 0]], 4, true, 0xa3e635, 'dec_add_norm_3');
+      addPipe([[2.55, 4.70, 0], [2.55, 4.94, 0]], 4, true, 0xa3e635);
+      addPipe([[2.55, 5.56, 0], [2.55, 6.02, 0]], 5, true, 0xa5b4fc, 'linear');
+      addPipe([[2.55, 6.68, 0], [2.55, 7.08, 0]], 5, true, 0x34d399, 'softmax');
+      addPipe([[2.55, 7.74, 0], [2.55, 8.28, 0]], 5, true, 0x34d399, 'output_probs');
+    }
+
+    function triggerSignalWave() {
+      if (isolatedModuleId) return;
+      // Clear previous pulses
+      activePulses.forEach(p => scene.remove(p.mesh));
+      activePulses.length = 0;
+
+      const sphereGeom = new THREE.SphereGeometry(0.085, 16, 16);
+      conduitCurves.forEach((item) => {
+        const mat = new THREE.MeshBasicMaterial({ color: item.colorHex });
+        const mesh = new THREE.Mesh(sphereGeom, mat);
+        mesh.position.copy(item.curve.getPoint(0));
+        mesh.visible = false;
+        scene.add(mesh);
+
+        activePulses.push({
+          mesh,
+          curve: item.curve,
+          stageOrder: item.stageOrder,
+          targetModId: item.targetModId,
+          progress: -item.stageOrder * 0.65,
+          speed: 1.55
+        });
+      });
+    }
+
+    function pulseModuleGlow(modId) {
+      const mesh = moduleMeshes.get(modId);
+      if (mesh && mesh.material) {
+        mesh.material.emissiveIntensity = 0.85;
+      }
+    }
+
+    // --- 7. ISOLATION MODE & 3D INTERNAL VISUALIZER ---
+
+    function isolateModule(moduleId) {
+      const mod = MODULE_CATALOG.find(m => m.id === moduleId);
+      if (!mod) return;
+
+      isolatedModuleId = moduleId;
+
+      // Hide context pipes, glass cages, and active light pulses
+      contextObjects.forEach(obj => { obj.visible = false; });
+      activePulses.forEach(p => { p.mesh.visible = false; });
+
+      // Center chosen module and hide others
+      moduleGroups.forEach((group, id) => {
+        if (id === moduleId) {
+          group.visible = true;
+          group.position.set(-1.35, 0.25, 0); // Offset slightly left so right inspector never covers it
+        } else {
+          group.visible = false;
+        }
+      });
+
+      rebuildIsolated3DVisuals(moduleId);
+
+      // Smoothly frame the isolated module
+      targetLookAt.set(-0.35, 0.15, 0);
+      targetCamPos.set(-0.35, 0.45, 6.2);
+      isCameraAnimating = true;
+
+      // Show top bar & right inspector
+      const colors = PALETTE[mod.colorKey];
+      document.getElementById('iso-header-title').textContent = mod.title;
+      document.getElementById('iso-dot').style.backgroundColor = colors.dot;
+
+      const bar = document.getElementById('isolation-bar');
+      bar.classList.remove('opacity-0', '-translate-y-3', 'pointer-events-none');
+
+      renderInspectorContent(moduleId);
+      const inspector = document.getElementById('module-inspector');
+      inspector.classList.remove('opacity-0', 'translate-x-6', 'pointer-events-none');
+    }
+
+    function exitIsolation() {
+      if (!isolatedModuleId) return;
+      isolatedModuleId = null;
+
+      if (isolatedVisualGroup) {
+        scene.remove(isolatedVisualGroup);
+        isolatedVisualGroup = null;
+      }
+
+      contextObjects.forEach(obj => { obj.visible = true; });
+      moduleGroups.forEach((group) => {
+        group.visible = true;
+        group.position.copy(group.userData.basePos);
+      });
+
+      targetLookAt.copy(DEFAULT_CAM_TARGET);
+      targetCamPos.copy(DEFAULT_CAM_POS);
+      isCameraAnimating = true;
+
+      document.getElementById('isolation-bar').classList.add('opacity-0', '-translate-y-3', 'pointer-events-none');
+      document.getElementById('module-inspector').classList.add('opacity-0', 'translate-x-6', 'pointer-events-none');
+    }
+
+    /**
+     * Builds floating 3D tensor/attention/probability artifacts around the isolated module
+     */
+    function rebuildIsolated3DVisuals(moduleId) {
+      if (isolatedVisualGroup) {
+        scene.remove(isolatedVisualGroup);
+      }
+      isolatedVisualGroup = new THREE.Group();
+      isolatedVisualGroup.position.set(-1.35, 0.25, 0);
+
+      const tokens = inferenceState.tokens;
+      const count = Math.min(tokens.length, 5);
+
+      if (moduleId.includes('mha')) {
+        // 3D Attention Beams connecting Query tokens below to Key tokens above
+        const beamGroup = new THREE.Group();
+        const span = 2.4;
+        for (let i = 0; i < count; i++) {
+          const x1 = -span / 2 + (count > 1 ? (i / (count - 1)) * span : 0);
+          for (let j = 0; j < count; j++) {
+            const weight = (inferenceState.encSelfAttn[i] && inferenceState.encSelfAttn[i][j]) || 0.2;
+            if (weight < 0.14) continue;
+            const x2 = -span / 2 + (count > 1 ? (j / (count - 1)) * span : 0);
+            const curve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(x1, -1.35, 0.25),
+              new THREE.Vector3((x1 + x2) * 0.5, -0.85, 0.55),
+              new THREE.Vector3(x2, -0.62, 0.25)
+            ]);
+            const tube = new THREE.Mesh(
+              new THREE.TubeGeometry(curve, 20, 0.012 + weight * 0.045, 8, false),
+              new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: Math.min(0.95, weight * 1.4) })
+            );
+            beamGroup.add(tube);
+          }
+          const lbl = createLabelPlane([tokens[i]], 0.95, 0.34, 115, '#fde68a');
+          lbl.position.set(x1, -1.58, 0.25);
+          beamGroup.add(lbl);
+        }
+        isolatedVisualGroup.add(beamGroup);
+
+      } else if (moduleId === 'softmax' || moduleId === 'linear' || moduleId === 'output_probs') {
+        // 3D Probability Bars rising above the block
+        const cands = inferenceState.candidates;
+        const span = 2.5;
+        cands.forEach((c, idx) => {
+          const x = -span / 2 + (idx / (cands.length - 1)) * span;
+          const barH = Math.max(0.15, c.prob * 1.75);
+          const barGeom = createRoundedBoxGeometry(0.32, barH, 0.32, 0.05);
+          const barMat = new THREE.MeshPhysicalMaterial({
+            color: idx === 0 ? 0x10b981 : 0x334155,
+            emissive: idx === 0 ? 0x059669 : 0x0f172a,
+            emissiveIntensity: idx === 0 ? 0.55 : 0.15,
+            roughness: 0.25,
+            metalness: 0.3
+          });
+          const bar = new THREE.Mesh(barGeom, barMat);
+          bar.position.set(x, 0.62 + barH / 2, 0);
+          isolatedVisualGroup.add(bar);
+
+          const wLbl = createLabelPlane([c.word], 0.95, 0.32, 110, idx === 0 ? '#6ee7b7' : '#94a3b8');
+          wLbl.position.set(x, 0.62 + barH + 0.24, 0);
+          isolatedVisualGroup.add(wLbl);
+        });
+
+      } else {
+        // Floating 3D token embedding crystals below the block
+        const span = 2.4;
+        for (let i = 0; i < count; i++) {
+          const x = -span / 2 + (count > 1 ? (i / (count - 1)) * span : 0);
+          const gem = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.14, 0),
+            new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.2 })
+          );
+          gem.position.set(x, -1.05, 0.2);
+          isolatedVisualGroup.add(gem);
+
+          const lbl = createLabelPlane([tokens[i]], 0.95, 0.32, 115, '#e2e8f0');
+          lbl.position.set(x, -1.35, 0.2);
+          isolatedVisualGroup.add(lbl);
+        }
+      }
+
+      scene.add(isolatedVisualGroup);
+    }
+
+    // --- 8. STEP-BY-STEP TEXT TRANSFORMATION INSPECTOR ---
+
+    function renderInspectorContent(moduleId) {
+      const mod = MODULE_CATALOG.find(m => m.id === moduleId);
+      if (!mod) return;
+
+      document.getElementById('insp-stage-badge').textContent = mod.stage;
+      document.getElementById('insp-shape-badge').textContent = mod.shapeStr;
+      document.getElementById('insp-title').textContent = mod.title;
+      document.getElementById('insp-desc').textContent = mod.desc;
+      document.getElementById('insp-formula').textContent = mod.formula;
+
+      const body = document.getElementById('insp-dynamic-body');
+      const { tokens, tokenIds, embeddings, posEncodings, encSelfAttn, decTokens, decMaskedAttn, crossAttn, candidates } = inferenceState;
+
+      if (moduleId === 'inputs' || moduleId === 'outputs') {
+        const list = moduleId === 'inputs' ? tokens : decTokens;
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Токенизация вашей фразы <span class="text-white font-medium">"${inferenceState.rawText}"</span>:</div>
+          <div class="flex flex-wrap gap-2">
+            ${list.map((tok, i) => `
+              <div class="bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 flex flex-col">
+                <span class="text-zinc-100 font-medium">${tok}</span>
+                <span class="mono text-[10px] text-zinc-500">ID: ${moduleId === 'inputs' ? tokenIds[i] : (i === 0 ? 1 : tokenIds[i - 1])}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (moduleId === 'input_embedding' || moduleId === 'output_embedding') {
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Сгенерированные векторы признаков (первые 6 из 512 измерений):</div>
+          <div class="space-y-2">
+            ${tokens.map((tok, i) => `
+              <div class="bg-black/40 border border-white/5 rounded-lg p-2.5">
+                <div class="flex justify-between items-center mb-1">
+                  <span class="font-medium text-rose-300">"${tok}"</span>
+                  <span class="mono text-[10px] text-zinc-500">‖v‖₂ = 22.63</span>
+                </div>
+                <div class="mono text-[11px] text-zinc-300">[${embeddings[i].join(', ')}, ...]</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (moduleId.includes('pos_encoding')) {
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Сложение (⊕) вектора слова с позиционной синусоидой:</div>
+          <div class="space-y-2">
+            ${tokens.map((tok, i) => {
+              const combined = embeddings[i].map((v, d) => Number((v + posEncodings[i][d]).toFixed(2)));
+              return `
+                <div class="bg-black/40 border border-white/5 rounded-lg p-2.5 space-y-1">
+                  <div class="flex justify-between">
+                    <span class="font-medium text-zinc-200">pos=${i} · "${tok}"</span>
+                    <span class="mono text-[10px] text-sky-400">PE + Emb</span>
+                  </div>
+                  <div class="mono text-[10px] text-zinc-500">PE: [${posEncodings[i].slice(0, 4).join(', ')}...]</div>
+                  <div class="mono text-[11px] text-emerald-300">Out: [${combined.slice(0, 4).join(', ')}...]</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (moduleId === 'enc_mha') {
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Матрица Self-Attention (кто на кого обращает внимание во фразе):</div>
+          <div class="overflow-x-auto bg-black/40 border border-white/5 rounded-xl p-2.5">
+            <table class="w-full text-center mono text-[10px]">
+              <thead>
+                <tr>
+                  <th class="p-1 text-zinc-500 text-left">Q \\ K</th>
+                  ${tokens.map(t => `<th class="p-1 text-amber-300 font-medium">${t}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${tokens.map((rowTok, i) => `
+                  <tr>
+                    <td class="p-1 text-left text-zinc-300 font-medium">${rowTok}</td>
+                    ${encSelfAttn[i].map(val => {
+                      const alpha = Math.min(0.85, val * 1.35);
+                      return `<td class="p-1.5 rounded" style="background: rgba(245, 158, 11, ${alpha}); color: ${val > 0.35 ? '#09090b' : '#e4e4e7'}">${val.toFixed(2)}</td>`;
+                    }).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (moduleId === 'dec_masked_mha') {
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Каузальная маска декодера (<span class="mono text-rose-400">-∞</span> блокирует будущие слова):</div>
+          <div class="overflow-x-auto bg-black/40 border border-white/5 rounded-xl p-2.5">
+            <table class="w-full text-center mono text-[10px]">
+              <thead>
+                <tr>
+                  <th class="p-1 text-zinc-500 text-left">Q \\ K</th>
+                  ${decTokens.map(t => `<th class="p-1 text-amber-300 font-medium">${t}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${decTokens.map((rowTok, i) => `
+                  <tr>
+                    <td class="p-1 text-left text-zinc-300 font-medium">${rowTok}</td>
+                    ${decMaskedAttn[i].map(val => {
+                      if (val === null) return `<td class="p-1.5 text-zinc-600 bg-white/[0.02]">-∞</td>`;
+                      const alpha = Math.min(0.85, val * 1.3);
+                      return `<td class="p-1.5 rounded" style="background: rgba(245, 158, 11, ${alpha}); color: ${val > 0.38 ? '#09090b' : '#e4e4e7'}">${val.toFixed(2)}</td>`;
+                    }).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (moduleId === 'dec_cross_mha') {
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Cross-Attention: запросы декодера читают ключи энкодера:</div>
+          <div class="overflow-x-auto bg-black/40 border border-white/5 rounded-xl p-2.5">
+            <table class="w-full text-center mono text-[10px]">
+              <thead>
+                <tr>
+                  <th class="p-1 text-zinc-500 text-left">Dec \\ Enc</th>
+                  ${tokens.map(t => `<th class="p-1 text-sky-300 font-medium">${t}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${decTokens.map((rowTok, i) => `
+                  <tr>
+                    <td class="p-1 text-left text-amber-200 font-medium">${rowTok}</td>
+                    ${crossAttn[i].map(val => {
+                      const alpha = Math.min(0.85, val * 1.35);
+                      return `<td class="p-1.5 rounded" style="background: rgba(56, 189, 248, ${alpha}); color: ${val > 0.35 ? '#09090b' : '#e4e4e7'}">${val.toFixed(2)}</td>`;
+                    }).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (moduleId.includes('add_norm')) {
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Статистика нормализации тензора после Residual-сложения:</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-black/40 border border-white/5 rounded-xl p-3">
+              <div class="text-[10px] text-zinc-500">Среднее (μ)</div>
+              <div class="mono text-sm font-semibold text-lime-400 mt-0.5">0.0000</div>
+            </div>
+            <div class="bg-black/40 border border-white/5 rounded-xl p-3">
+              <div class="text-[10px] text-zinc-500">Дисперсия (σ²)</div>
+              <div class="mono text-sm font-semibold text-lime-400 mt-0.5">1.0000</div>
+            </div>
+          </div>
+          <div class="bg-black/40 border border-white/5 rounded-xl p-3 space-y-1.5">
+            <div class="text-[10px] text-zinc-400">Нормализованный вектор последнего токена <span class="text-white">"${tokens[tokens.length - 1]}"</span>:</div>
+            <div class="mono text-[11px] text-lime-200">[-0.84, 1.42, -0.19, 0.91, -1.15, 0.37, ...]</div>
+          </div>
+        `;
+      } else if (moduleId.includes('ffn')) {
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Расширение размерности 512 → 2048 с активацией ReLU:</div>
+          <div class="bg-black/40 border border-white/5 rounded-xl p-3 space-y-2">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-zinc-400">Активных нейронов (> 0):</span>
+              <span class="mono text-sky-400 font-semibold">48.6% (995 / 2048)</span>
+            </div>
+            <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+              <div class="h-full bg-sky-400 rounded-full" style="width: 48.6%"></div>
+            </div>
+            <div class="mono text-[10px] text-zinc-400 pt-1">
+              Hidden[2048]: [0.00, 1.84, 0.00, 0.62, 2.19, 0.00, ...]
+            </div>
+          </div>
+        `;
+      } else {
+        // Linear, Softmax, Output Probabilities
+        body.innerHTML = `
+          <div class="text-[11px] text-zinc-400">Top-5 кандидатов следующего слова для контекста <span class="text-white">"${inferenceState.rawText}"</span>:</div>
+          <div class="space-y-2">
+            ${candidates.map((c, idx) => {
+              const pct = (c.prob * 100).toFixed(1);
+              const isWinner = idx === 0;
+              return `
+                <div class="bg-black/45 border ${isWinner ? 'border-emerald-500/40' : 'border-white/5'} rounded-xl p-2.5">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <div class="flex items-center gap-2">
+                      <span class="mono text-xs font-semibold ${isWinner ? 'text-emerald-300' : 'text-zinc-200'}">${c.word}</span>
+                      ${isWinner ? '<span class="text-[9px] uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded font-semibold">Выбрано</span>' : ''}
+                    </div>
+                    <div class="mono text-[11px] ${isWinner ? 'text-emerald-400 font-semibold' : 'text-zinc-400'}">
+                      ${pct}% <span class="text-zinc-600 text-[10px]">(z=${c.logit})</span>
+                    </div>
+                  </div>
+                  <div class="w-full h-1.5 bg-zinc-800/90 rounded-full overflow-hidden">
+                    <div class="h-full ${isWinner ? 'bg-emerald-400' : 'bg-indigo-400/70'} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    // --- 9. INTERACTION & CAMERA CONTROLS ---
+
+    function setupEvents() {
+      const domElem = renderer.domElement;
+      let downX = 0, downY = 0;
+
+      domElem.addEventListener('pointerdown', (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+      });
+
+      domElem.addEventListener('pointermove', (e) => {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+        const visibleTargets = interactiveMeshes.filter(m => m.parent && m.parent.visible);
+        const intersects = raycaster.intersectObjects(visibleTargets, false);
+
+        if (intersects.length > 0) {
+          setHoveredModule(intersects[0].object.userData.moduleId);
+          domElem.style.cursor = 'pointer';
+        } else {
+          setHoveredModule(null);
+          domElem.style.cursor = 'grab';
+        }
+      });
+
+      domElem.addEventListener('pointerup', (e) => {
+        const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (dist < 6 && e.button === 0) {
+          pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+          pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+
+          const visibleTargets = interactiveMeshes.filter(m => m.parent && m.parent.visible);
+          const intersects = raycaster.intersectObjects(visibleTargets, false);
+
+          if (intersects.length > 0) {
+            const clickedId = intersects[0].object.userData.moduleId;
+            if (clickedId && clickedId !== isolatedModuleId) {
+              isolateModule(clickedId);
+            }
+          }
+        }
+      });
+
+      document.getElementById('btn-back').addEventListener('click', exitIsolation);
+
+      const inputEl = document.getElementById('encoder-input');
+      const runInference = () => {
+        computeTransformerPass(inputEl.value);
+        triggerSignalWave();
+      };
+
+      document.getElementById('btn-run').addEventListener('click', runInference);
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') runInference();
+      });
+
+      // Autoregressive "+ Токен" button: appends predicted word and runs next forward pass
+      document.getElementById('btn-step').addEventListener('click', () => {
+        const current = inputEl.value.trim();
+        inputEl.value = current ? `${current} ${inferenceState.predictedWord}` : inferenceState.predictedWord;
+        runInference();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && isolatedModuleId) {
+          exitIsolation();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function setHoveredModule(moduleId) {
+      if (hoveredModuleId === moduleId) return;
+
+      if (hoveredModuleId) {
+        const prevEdge = moduleEdges.get(hoveredModuleId);
+        if (prevEdge) prevEdge.material.opacity = prevEdge.userData.baseOpacity;
+        const prevMesh = moduleMeshes.get(hoveredModuleId);
+        if (prevMesh) prevMesh.material.emissiveIntensity = prevMesh.userData.baseEmissive;
+      }
+
+      hoveredModuleId = moduleId;
+
+      if (moduleId) {
+        const newEdge = moduleEdges.get(moduleId);
+        if (newEdge) newEdge.material.opacity = 1.0;
+        const newMesh = moduleMeshes.get(moduleId);
+        if (newMesh) newMesh.material.emissiveIntensity = 0.45;
+      }
+    }
+
+    // --- 10. ANIMATION LOOP ---
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (isCameraAnimating) {
+        camera.position.lerp(targetCamPos, 0.09);
+        controls.target.lerp(targetLookAt, 0.09);
+        if (camera.position.distanceTo(targetCamPos) < 0.015 && controls.target.distanceTo(targetLookAt) < 0.015) {
+          isCameraAnimating = false;
+        }
+      }
+
+      // Animate signal light pulses along conduits during inference
+      if (!isolatedModuleId && activePulses.length > 0) {
+        for (let i = activePulses.length - 1; i >= 0; i--) {
+          const p = activePulses[i];
+          p.progress += dt * p.speed;
+          if (p.progress >= 0 && p.progress <= 1) {
+            p.mesh.visible = true;
+            p.mesh.position.copy(p.curve.getPointAt(p.progress));
+          } else if (p.progress > 1) {
+            p.mesh.visible = false;
+            if (p.targetModId) pulseModuleGlow(p.targetModId);
+            scene.remove(p.mesh);
+            activePulses.splice(i, 1);
+          }
+        }
+      }
+
+      // Smoothly decay module emissive flash back to baseline
+      moduleMeshes.forEach((mesh, id) => {
+        const targetEm = hoveredModuleId === id ? 0.45 : mesh.userData.baseEmissive;
+        mesh.material.emissiveIntensity += (targetEm - mesh.material.emissiveIntensity) * 0.1;
+      });
+
+      // Subtle rotation on isolated 3D token gems
+      if (isolatedVisualGroup) {
+        isolatedVisualGroup.children.forEach(child => {
+          if (child.geometry && child.geometry.type === 'OctahedronGeometry') {
+            child.rotation.y += dt * 1.2;
+          }
+        });
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      init();
+      animate();
+    };
+  </script>
+</body>
+</html>
