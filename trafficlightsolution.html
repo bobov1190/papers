@@ -1,2 +1,696 @@
-# trafficlightsolution.html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Путь обучения — Подъём снизу вверх</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --background: #ffffff;
+      --foreground: #09090b;
+      --card: #ffffff;
+      --card-foreground: #09090b;
+      --muted: #f4f4f5;
+      --muted-foreground: #71717a;
+      --border: #e4e4e7;
+      --ring: #18181b;
+    }
 
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--background);
+      color: var(--foreground);
+      /* Тонкая точечная сетка в стиле shadcn/ui */
+      background-image: radial-gradient(#e4e4e7 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
+    }
+
+    /* Аккуратный скроллбар */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #d4d4d8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #a1a1aa;
+    }
+
+    /* Анимация появления инспектора узла */
+    @keyframes popoverIn {
+      0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .shadcn-popover {
+      animation: popoverIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Пульсирующее кольцо текущего урока (адаптировано под крупный узел) */
+    @keyframes subtlePulse {
+      0%, 100% {
+        box-shadow: 0 0 0 4px #ffffff, 0 0 0 7px #18181b;
+      }
+      50% {
+        box-shadow: 0 0 0 6px #ffffff, 0 0 0 10px rgba(24, 24, 27, 0.32);
+      }
+    }
+    .node-current-ring {
+      animation: subtlePulse 2.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-zinc-900 selection:text-white">
+
+  <!-- Основной контейнер дорожной карты (расширен под крупные узлы) -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 pt-16 pb-36 relative">
+
+    <!-- Динамически рендеримые уровни снизу вверх (Unit 4 -> Unit 3 -> Unit 2 -> Unit 1) -->
+    <div id="roadmap-container" class="flex flex-col gap-20 relative"></div>
+
+  </main>
+
+  <!-- Плавающая панель навигации в правом нижнем углу -->
+  <div class="fixed bottom-6 right-6 z-30 flex flex-col items-end gap-2.5">
+    <!-- Сводка текущего этапа и XP -->
+    <div class="rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs px-4 py-2 shadow-sm flex items-center gap-3 text-sm">
+      <span class="flex items-center gap-2 font-medium text-zinc-900">
+        <span class="w-2 h-2 rounded-full bg-zinc-900"></span>
+        <span id="stage-label">
+          uz/en
+        </span>
+      </span>
+      <span class="text-zinc-300">|</span>
+      <span class="font-semibold text-zinc-700 tabular-nums">light/dark</span>
+    </div>
+
+    <!-- Кнопки быстрого перехода к текущему узлу и перемещения вверх/вниз по карте -->
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        onclick="scrollToActiveLesson()"
+        class="h-11 px-4 rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs shadow-sm text-sm font-medium text-zinc-900 hover:bg-zinc-50 active:scale-[0.98] transition flex items-center gap-2"
+        title="Перейти к текущему уроку"
+      >
+        <svg class="w-4 h-4 text-zinc-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v3"></path>
+          <path d="M12 19v3"></path>
+          <path d="M2 12h3"></path>
+          <path d="M19 12h3"></path>
+        </svg>
+        <span>Текущий</span>
+      </button>
+
+      <button
+        type="button"
+        onclick="window.scrollBy({ top: -540, behavior: 'smooth' })"
+        class="w-11 h-11 rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs shadow-sm flex items-center justify-center text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 active:scale-[0.97] transition"
+        aria-label="Подняться выше по карте"
+        title="Выше (к верхним кубкам)"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        onclick="window.scrollBy({ top: 540, behavior: 'smooth' })"
+        class="w-11 h-11 rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs shadow-sm flex items-center justify-center text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 active:scale-[0.97] transition"
+        aria-label="Спуститься ниже по карте"
+        title="Ниже (к старту / Кубку 1)"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Интерактивный инспектор узла при клике (shadcn/ui Popover card) -->
+  <div id="node-popover" class="hidden fixed z-50 w-[348px] rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl shadcn-popover">
+    <div class="flex items-start justify-between gap-2 mb-2.5">
+      <div class="flex items-center gap-2">
+        <span id="pop-badge" class="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border">
+          Статус
+        </span>
+        <span id="pop-xp" class="text-xs font-semibold text-zinc-500 tabular-nums">+15 XP</span>
+      </div>
+      <button type="button" onclick="closePopover()" class="text-zinc-400 hover:text-zinc-700 rounded-lg p-1 transition" aria-label="Закрыть">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <h3 id="pop-title" class="text-base font-semibold text-zinc-950 tracking-tight leading-snug">Название узла</h3>
+    <p id="pop-desc" class="text-sm text-zinc-500 mt-1.5 leading-relaxed">Описание задания или условия разблокировки.</p>
+
+    <div class="mt-5 pt-3.5 border-t border-zinc-100 flex items-center justify-end gap-2.5">
+      <button type="button" onclick="closePopover()" class="px-3.5 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition">
+        Закрыть
+      </button>
+      <button type="button" id="pop-action-btn" class="px-4 py-2 rounded-lg bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 transition">
+        Действие
+      </button>
+    </div>
+  </div>
+
+  <!-- Компактное уведомление (shadcn/ui Toast) -->
+  <div id="toast-container" class="fixed bottom-6 left-6 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <script>
+    /**
+     * Архитектура подъёма снизу вверх (увеличенный масштаб):
+     * - Обычные узлы: 76px (w-[76px] h-[76px])
+     * - Кубки: 92px (w-[92px] h-[92px]) + текстовый блок снизу
+     * - Горизонтальные смещения (offset) увеличены пропорционально крупным узлам.
+     */
+    const roadmapUnits = [
+      {
+        id: 'unit-1',
+        level: 1,
+        title: 'Уровень 1 — Базовый фундамент',
+        subtitle: 'Пройденный путь от старта до Кубка 1 уровня',
+        showStartBase: true,
+        nodes: [
+          { id: 'u1-1', type: 'lesson', title: 'Урок 1.1: Приветствия и знакомство', desc: 'Базовые фразы для старта диалога и представления себя.', xp: 15, status: 'completed', offset: 0 },
+          { id: 'u1-2', type: 'theory', title: 'Теория: Порядок слов и артикли', desc: 'Краткий справочник по построению базовых предложений.', xp: 10, status: 'completed', offset: 48 },
+          { id: 'u1-3', type: 'lesson', title: 'Урок 1.2: Заказ в кофейне', desc: 'Повседневная лексика, вежливые формулировки и оплата.', xp: 15, status: 'completed', offset: 72 },
+          { id: 'u1-4', type: 'chest',  title: 'Практика: Закрепление базы', desc: 'Короткий блок упражнений на распознавание фраз.', xp: 25, status: 'completed', offset: 26 },
+          { id: 'u1-5', type: 'lesson', title: 'Урок 1.3: Итог первого уровня', desc: 'Контрольный мини-сценарий перед получением Кубка 1.', xp: 20, status: 'completed', offset: -36 },
+          { id: 'cup-1', type: 'cup', cupLevel: 1, title: 'Кубок 1 уровня', desc: 'Трофей получен. Путь вверх к Уровню 2 открыт.', xp: 50, status: 'completed', offset: 0 }
+        ]
+      },
+      {
+        id: 'unit-2',
+        level: 2,
+        title: 'Уровень 2 — Подъём ко 2 кубку',
+        subtitle: 'Открытые уроки между Кубком 1 и Кубком 2 уровня',
+        showStartBase: false,
+        nodes: [
+          { id: 'u2-1', type: 'lesson', title: 'Урок 2.1: Ориентиры и маршрут', desc: 'Как спросить дорогу и понять указания направления.', xp: 15, status: 'completed', offset: -52 },
+          { id: 'u2-2', type: 'theory', title: 'Теория: Прошедшее время', desc: 'Разбор ключевых форм глаголов для описания событий.', xp: 15, status: 'completed', offset: -74 },
+          { id: 'u2-3', type: 'lesson', title: 'Урок 2.2: Планы на выходные', desc: 'Текущий урок: согласование встреч и повседневных дел.', xp: 20, status: 'current', offset: -28 },
+          { id: 'u2-4', type: 'lesson', title: 'Урок 2.3: Покупки и выбор', desc: 'Сравнение вариантов, уточнение деталей и покупка.', xp: 20, status: 'unlocked', offset: 40 },
+          { id: 'u2-5', type: 'chest',  title: 'Контрольный блок 2.4', desc: 'Проверочный этап перед финальным подъёмом ко 2 кубку.', xp: 30, status: 'unlocked', offset: 74 },
+          { id: 'u2-6', type: 'theory', title: 'Теория: Устойчивые связки', desc: 'Частотные выражения для более плавной речи.', xp: 15, status: 'unlocked', offset: 32 },
+          { id: 'u2-7', type: 'lesson', title: 'Урок 2.5: Рубеж перед Кубком 2', desc: 'Последний урок на пути к разблокировке Кубка 2 уровня.', xp: 25, status: 'unlocked', offset: -26 },
+          { id: 'cup-2', type: 'cup', cupLevel: 2, title: 'Кубок 2 уровня', desc: 'Завершите все открытые уроки от Кубка 1 до Кубка 2, чтобы получить трофей и открыть Уровень 3.', xp: 75, status: 'locked', offset: 0 }
+        ]
+      },
+      {
+        id: 'unit-3',
+        level: 3,
+        title: 'Уровень 3 — Подъём к 3 кубку',
+        subtitle: 'Откроется после получения Кубка 2 уровня',
+        showStartBase: false,
+        nodes: [
+          { id: 'u3-1', type: 'lesson', title: 'Урок 3.1: Деловая переписка', desc: 'Структура сообщений и уместный тон коммуникации.', xp: 20, status: 'locked', offset: 48 },
+          { id: 'u3-2', type: 'theory', title: 'Теория: Сложные конструкции', desc: 'Причинно-следственные и условные обороты.', xp: 20, status: 'locked', offset: 72 },
+          { id: 'u3-3', type: 'lesson', title: 'Урок 3.2: Аргументация', desc: 'Формулировка позиции и вежливые возражения.', xp: 25, status: 'locked', offset: 24 },
+          { id: 'u3-4', type: 'chest',  title: 'Практикум 3.3', desc: 'Комплексный разбор типовых рабочих ситуаций.', xp: 35, status: 'locked', offset: -40 },
+          { id: 'u3-5', type: 'lesson', title: 'Урок 3.4: Рубеж перед Кубком 3', desc: 'Итоговый урок уровня перед доступом к Кубку 3.', xp: 30, status: 'locked', offset: -60 },
+          { id: 'cup-3', type: 'cup', cupLevel: 3, title: 'Кубок 3 уровня', desc: 'Открывается после завершения всех уроков Уровня 3.', xp: 100, status: 'locked', offset: 0 }
+        ]
+      },
+      {
+        id: 'unit-4',
+        level: 4,
+        title: 'Уровень 4 — Вершина карты',
+        subtitle: 'Откроется после получения Кубка 3 уровня',
+        showStartBase: false,
+        nodes: [
+          { id: 'u4-1', type: 'lesson', title: 'Урок 4.1: Идиомы и подтекст', desc: 'Понимание образных выражений и скрытых смыслов.', xp: 25, status: 'locked', offset: -46 },
+          { id: 'u4-2', type: 'theory', title: 'Теория: Стилистические регистры', desc: 'Гибкое переключение между стилями речи.', xp: 25, status: 'locked', offset: -68 },
+          { id: 'u4-3', type: 'lesson', title: 'Урок 4.2: Публичный выступ', desc: 'Уверенная подача тезисов и ответы на вопросы.', xp: 30, status: 'locked', offset: -22 },
+          { id: 'cup-4', type: 'cup', cupLevel: 4, title: 'Кубок 4 уровня', desc: 'Финальный кубок верхней ступени дорожной карты.', xp: 150, status: 'locked', offset: 0 }
+        ]
+      }
+    ];
+
+    let totalXP = 340;
+    let activePopoverNodeId = null;
+
+    // Увеличенные монохромные SVG-иконки в стиле Lucide
+    function getNodeIcon(node) {
+      if (node.type === 'cup') {
+        return `
+          <div class="relative flex items-center justify-center">
+            <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+              <path d="M4 22h16"></path>
+              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+            </svg>
+            <span class="absolute -bottom-2 -right-2.5 text-xs font-bold px-1.5 py-0.5 rounded-md bg-white border border-current leading-none tabular-nums shadow-2xs">
+              ${node.cupLevel}
+            </span>
+          </div>
+        `;
+      }
+
+      if (node.status === 'locked') {
+        return `
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        `;
+      }
+
+      if (node.status === 'completed' && node.type === 'lesson') {
+        return `
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        `;
+      }
+
+      if (node.type === 'theory') {
+        return `
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+          </svg>
+        `;
+      }
+
+      if (node.type === 'chest') {
+        return `
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+            <path d="m3.3 7 8.7 5 8.7-5"></path>
+            <path d="M12 22V12"></path>
+          </svg>
+        `;
+      }
+
+      return `
+        <svg class="w-7 h-7 translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        </svg>
+      `;
+    }
+
+    // Проверка завершения уроков между кубками и открытие следующего кубка
+    function evaluateProgression() {
+      const unit2 = roadmapUnits.find(u => u.id === 'unit-2');
+      const unit2Lessons = unit2.nodes.filter(n => n.type !== 'cup');
+      const cup2 = unit2.nodes.find(n => n.id === 'cup-2');
+
+      if (unit2Lessons.every(n => n.status === 'completed') && cup2.status === 'locked') {
+        cup2.status = 'current';
+        cup2.desc = 'Все уроки Уровня 2 пройдены! Нажмите, чтобы получить Кубок 2 и открыть Уровень 3.';
+        showToast('Все уроки пройдены — Кубок 2 уровня разблокирован!');
+      }
+
+      const unit3 = roadmapUnits.find(u => u.id === 'unit-3');
+      const unit3Lessons = unit3.nodes.filter(n => n.type !== 'cup');
+      const cup3 = unit3.nodes.find(n => n.id === 'cup-3');
+
+      if (unit3Lessons.length > 0 && unit3Lessons.every(n => n.status !== 'locked') && unit3Lessons.every(n => n.status === 'completed') && cup3.status === 'locked') {
+        cup3.status = 'current';
+        cup3.desc = 'Все уроки Уровня 3 пройдены! Нажмите, чтобы получить Кубок 3 и открыть Уровень 4.';
+        showToast('Кубок 3 уровня разблокирован!');
+      }
+
+      document.getElementById('xp-counter').textContent = `${totalXP} XP`;
+    }
+
+    // Отрисовка карты снизу вверх
+    function renderRoadmap() {
+      evaluateProgression();
+      const container = document.getElementById('roadmap-container');
+      container.innerHTML = '';
+
+      const unitsTopToBottom = [...roadmapUnits].reverse();
+
+      unitsTopToBottom.forEach((unit) => {
+        const completedCount = unit.nodes.filter(n => n.status === 'completed').length;
+        const totalCount = unit.nodes.length;
+        const isUnitCompleted = completedCount === totalCount;
+        const isUnitLocked = unit.nodes.every(n => n.status === 'locked');
+
+        const section = document.createElement('section');
+        section.id = unit.id;
+        section.className = 'relative';
+
+        let statusBadge = '';
+        if (isUnitCompleted) {
+          statusBadge = `<span class="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs font-medium text-zinc-700 tabular-nums">Пройден (${completedCount}/${totalCount})</span>`;
+        } else if (isUnitLocked) {
+          statusBadge = `<span class="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-500">Заблокировано</span>`;
+        } else {
+          statusBadge = `<span class="inline-flex items-center rounded-md border border-zinc-900 bg-zinc-900 px-2.5 py-0.5 text-xs font-medium text-white tabular-nums">Открыто • ${completedCount}/${totalCount}</span>`;
+        }
+
+        // Шапка уровня
+        const headerHtml = `
+          <div class="mb-12">
+            <div class="relative flex items-center justify-center mb-2.5">
+              <div class="w-full border-t border-zinc-200"></div>
+              <div class="bg-white px-4 flex items-center gap-2.5 shrink-0">
+                <span class="text-sm font-semibold tracking-tight text-zinc-900">${unit.title}</span>
+                ${statusBadge}
+              </div>
+              <div class="w-full border-t border-zinc-200"></div>
+            </div>
+            <p class="text-center text-sm text-zinc-500">${unit.subtitle}</p>
+          </div>
+        `;
+
+        // Узлы в порядке снизу вверх; увеличенный вертикальный шаг (gap-12 = 48px)
+        const reversedNodes = [...unit.nodes].reverse();
+        const nodesWrapper = document.createElement('div');
+        nodesWrapper.className = 'relative flex flex-col items-center gap-12 py-2';
+
+        reversedNodes.forEach((node, revIdx) => {
+          const row = document.createElement('div');
+          row.className = 'relative flex items-center justify-center w-full';
+
+          /**
+           * Точный расчёт соединительного SVG-пути под крупные иконки:
+           * - Обычный узел: высота 76px -> линия стартует на top: 74px, проходит зазор ~52px до верхнего края нижнего узла.
+           * - Кубок: высота кнопки 92px + подпись ~54px (итого ~146px) + зазор 48px = 194px.
+           *   Чтобы линия не наезжала на текст под кубком, стартуем от bottom текста (top: 150px) и ведём 46px вниз к следующему узлу.
+           */
+          let connectorHtml = '';
+          if (revIdx < reversedNodes.length - 1) {
+            const lowerNode = reversedNodes[revIdx + 1];
+            const isSegmentActive = lowerNode.status === 'completed' && node.status !== 'locked';
+
+            const isCurrentCup = node.type === 'cup';
+            const topY = isCurrentCup ? 150 : 74;
+            const pathHeight = isCurrentCup ? 46 : 52;
+            const midY = pathHeight / 2;
+
+            connectorHtml = `
+              <svg class="absolute pointer-events-none z-0 overflow-visible" style="top: ${topY}px;" width="240" height="${pathHeight}" viewBox="-120 0 240 ${pathHeight}">
+                <path d="M ${node.offset} 0 C ${node.offset} ${midY}, ${lowerNode.offset} ${midY}, ${lowerNode.offset} ${pathHeight}"
+                      fill="none"
+                      stroke="${isSegmentActive ? '#71717a' : '#d4d4d8'}"
+                      stroke-width="2.25"
+                      stroke-linecap="round"
+                      stroke-dasharray="${isSegmentActive ? 'none' : '5 5'}" />
+              </svg>
+            `;
+          }
+
+          const isCup = node.type === 'cup';
+          // Крупные кнопки: 92x92 для кубков и 76x76 для уроков
+          const sizeClass = isCup ? 'w-[92px] h-[92px] rounded-3xl' : 'w-[76px] h-[76px] rounded-full';
+          let stateClasses = '';
+          let currentBadge = '';
+
+          if (node.status === 'completed') {
+            stateClasses = isCup
+              ? 'bg-zinc-50 border-2 border-zinc-900 text-zinc-950 shadow-sm hover:bg-zinc-100/80'
+              : 'bg-zinc-50 border-2 border-zinc-300 text-zinc-800 shadow-xs hover:bg-zinc-100';
+          } else if (node.status === 'current') {
+            stateClasses = 'bg-zinc-900 border-2 border-zinc-900 text-white shadow-lg node-current-ring hover:bg-zinc-800';
+            currentBadge = `
+              <div class="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-zinc-900 text-white text-[11px] font-semibold tracking-wider uppercase shadow-sm">
+                Текущий
+              </div>
+            `;
+          } else if (node.status === 'unlocked') {
+            stateClasses = 'bg-white border-2 border-zinc-300 text-zinc-900 shadow-sm hover:border-zinc-900 hover:bg-zinc-50';
+          } else {
+            stateClasses = isCup
+              ? 'bg-zinc-100/90 border-2 border-dashed border-zinc-300 text-zinc-400 cursor-pointer hover:border-zinc-400'
+              : 'bg-zinc-100/80 border-2 border-zinc-200 text-zinc-400 cursor-pointer hover:border-zinc-300';
+          }
+
+          let cupMetaHtml = '';
+          if (isCup) {
+            const cupLabel = node.status === 'completed'
+              ? 'Получен'
+              : (node.status === 'current' ? 'Готов к получению' : `Уровень ${node.cupLevel}`);
+            const cupBadgeStyle = node.status === 'completed'
+              ? 'text-zinc-900 bg-zinc-100 border-zinc-300'
+              : (node.status === 'current' ? 'text-zinc-950 bg-zinc-200/80 border-zinc-400' : 'text-zinc-500 bg-zinc-50 border-zinc-200');
+
+            cupMetaHtml = `
+              <div class="mt-3 flex flex-col items-center text-center">
+                <span class="text-sm font-semibold text-zinc-900 tracking-tight leading-tight">${node.title}</span>
+                <span class="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${cupBadgeStyle}">
+                  ${cupLabel}
+                </span>
+              </div>
+            `;
+          }
+
+          row.innerHTML = `
+            ${connectorHtml}
+            <div id="${node.id}" class="relative z-10 flex flex-col items-center" style="transform: translateX(${node.offset}px);">
+              ${currentBadge}
+              <button
+                type="button"
+                onclick="handleNodeClick(event, '${unit.id}', '${node.id}')"
+                class="${sizeClass} ${stateClasses} flex items-center justify-center transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 active:scale-95"
+                aria-label="${node.title}"
+              >
+                ${getNodeIcon(node)}
+              </button>
+              ${cupMetaHtml}
+            </div>
+          `;
+
+          nodesWrapper.appendChild(row);
+        });
+
+        section.innerHTML = headerHtml;
+        section.appendChild(nodesWrapper);
+
+        // Основание старта в самом низу карты (под первым узлом Уровня 1)
+        if (unit.showStartBase) {
+          const startBase = document.createElement('div');
+          startBase.className = 'mt-8 flex flex-col items-center';
+          startBase.innerHTML = `
+            <div class="w-0.5 h-7 bg-zinc-300 mb-2.5"></div>
+            <div class="inline-flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-600 shadow-xs">
+              <span class="w-2.5 h-2.5 rounded-full bg-zinc-400"></span>
+              <span>Старт • Основание пути</span>
+            </div>
+          `;
+          section.appendChild(startBase);
+        }
+
+        container.appendChild(section);
+      });
+    }
+
+    // Открытие поповера-инспектора для узла
+    function handleNodeClick(event, unitId, nodeId) {
+      event.stopPropagation();
+      const unit = roadmapUnits.find(u => u.id === unitId);
+      const node = unit.nodes.find(n => n.id === nodeId);
+      const btn = event.currentTarget;
+
+      const popover = document.getElementById('node-popover');
+      if (!popover.classList.contains('hidden') && activePopoverNodeId === nodeId) {
+        closePopover();
+        return;
+      }
+
+      activePopoverNodeId = nodeId;
+
+      const popBadge = document.getElementById('pop-badge');
+      const popXp = document.getElementById('pop-xp');
+      const popTitle = document.getElementById('pop-title');
+      const popDesc = document.getElementById('pop-desc');
+      const popActionBtn = document.getElementById('pop-action-btn');
+
+      popTitle.textContent = node.title;
+      popDesc.textContent = node.desc;
+      popXp.textContent = `+${node.xp} XP`;
+
+      if (node.status === 'completed') {
+        popBadge.textContent = node.type === 'cup' ? 'Кубок получен' : 'Пройдено';
+        popBadge.className = 'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border border-zinc-200 bg-zinc-100 text-zinc-800';
+        popActionBtn.textContent = node.type === 'cup' ? 'Понятно' : 'Повторить (+5 XP)';
+        popActionBtn.className = 'px-4 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-900 hover:bg-zinc-100 transition';
+        popActionBtn.onclick = () => {
+          if (node.type !== 'cup') {
+            totalXP += 5;
+            showToast('Повторение выполнено: +5 XP');
+            renderRoadmap();
+          }
+          closePopover();
+        };
+      } else if (node.status === 'current' || node.status === 'unlocked') {
+        popBadge.textContent = node.status === 'current' ? 'Текущий этап' : 'Открыто';
+        popBadge.className = 'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border border-zinc-900 bg-zinc-900 text-white';
+        popActionBtn.textContent = node.type === 'cup' ? `Забрать Кубок ${node.cupLevel}` : 'Завершить урок';
+        popActionBtn.className = 'px-4 py-2 rounded-lg bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 transition';
+        popActionBtn.onclick = () => {
+          completeNode(unitId, nodeId);
+          closePopover();
+        };
+      } else {
+        popBadge.textContent = 'Заблокировано';
+        popBadge.className = 'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border border-zinc-200 bg-zinc-50 text-zinc-500';
+        popActionBtn.textContent = 'К текущему уроку';
+        popActionBtn.className = 'px-4 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-900 hover:bg-zinc-50 transition';
+        popActionBtn.onclick = () => {
+          closePopover();
+          scrollToActiveLesson();
+        };
+      }
+
+      popover.classList.remove('hidden');
+      const rect = btn.getBoundingClientRect();
+      const popWidth = 348;
+      const popHeight = popover.offsetHeight || 200;
+
+      let left = rect.left + rect.width / 2 - popWidth / 2;
+      left = Math.max(12, Math.min(window.innerWidth - popWidth - 12, left));
+
+      let top = rect.top - popHeight - 14;
+      if (top < 16) {
+        top = Math.min(window.innerHeight - popHeight - 16, rect.bottom + 14);
+      }
+
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+    }
+
+    // Завершение урока и открытие следующего кубка / уровня выше
+    function completeNode(unitId, nodeId) {
+      const unit = roadmapUnits.find(u => u.id === unitId);
+      const node = unit.nodes.find(n => n.id === nodeId);
+      if (!node || node.status === 'completed') return;
+
+      const wasCurrent = node.status === 'current';
+      node.status = 'completed';
+      totalXP += node.xp;
+
+      if (wasCurrent) {
+        const nextOpen = unit.nodes.find(n => n.status === 'unlocked');
+        if (nextOpen) {
+          nextOpen.status = 'current';
+        }
+      }
+
+      if (node.id === 'cup-2') {
+        const unit3 = roadmapUnits.find(u => u.id === 'unit-3');
+        unit3.subtitle = 'Открытый подъём от Кубка 2 до Кубка 3 уровня';
+        unit3.nodes.forEach((n, idx) => {
+          if (n.type !== 'cup') {
+            n.status = idx === 0 ? 'current' : 'unlocked';
+          }
+        });
+        document.getElementById('stage-label').textContent = 'Кубок 2 → Кубок 3';
+        showToast(`Кубок 2 получен (+${node.xp} XP)! Уровень 3 открыт выше.`);
+      } else if (node.id === 'cup-3') {
+        const unit4 = roadmapUnits.find(u => u.id === 'unit-4');
+        unit4.subtitle = 'Открытый подъём от Кубка 3 до Кубка 4 уровня';
+        unit4.nodes.forEach((n, idx) => {
+          if (n.type !== 'cup') {
+            n.status = idx === 0 ? 'current' : 'unlocked';
+          }
+        });
+        document.getElementById('stage-label').textContent = 'Кубок 3 → Кубок 4';
+        showToast(`Кубок 3 получен (+${node.xp} XP)! Уровень 4 открыт выше.`);
+      } else {
+        showToast(`Урок выполнен: +${node.xp} XP`);
+      }
+
+      renderRoadmap();
+    }
+
+    function closePopover() {
+      const popover = document.getElementById('node-popover');
+      popover.classList.add('hidden');
+      activePopoverNodeId = null;
+    }
+
+    document.addEventListener('click', (e) => {
+      const popover = document.getElementById('node-popover');
+      if (!popover.classList.contains('hidden') && !popover.contains(e.target)) {
+        closePopover();
+      }
+    });
+
+    // Центровка экрана на текущем активном узле подъёма
+    function scrollToActiveLesson(instant = false) {
+      closePopover();
+      let targetNode = null;
+
+      for (const unit of roadmapUnits) {
+        const current = unit.nodes.find(n => n.status === 'current');
+        if (current) {
+          targetNode = current;
+          break;
+        }
+      }
+
+      if (!targetNode) return;
+      const el = document.getElementById(targetNode.id);
+      if (!el) return;
+
+      const rect = el.getBoundingClientRect();
+      const desiredTop = window.scrollY + rect.top - (window.innerHeight * 0.52) + (rect.height / 2);
+
+      window.scrollTo({
+        top: Math.max(0, desiredTop),
+        behavior: instant ? 'auto' : 'smooth'
+      });
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-900 shadow-lg transition-all duration-200';
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-zinc-900 shrink-0"></span>
+        <span>${message}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(4px)';
+        setTimeout(() => toast.remove(), 200);
+      }, 2600);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderRoadmap();
+      requestAnimationFrame(() => {
+        scrollToActiveLesson(true);
+      });
+    });
+  </script>
+</body>
+</html>
