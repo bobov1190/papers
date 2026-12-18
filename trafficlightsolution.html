@@ -1,696 +1,277 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en" class="scroll-smooth dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Путь обучения — Подъём снизу вверх</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --background: #ffffff;
-      --foreground: #09090b;
-      --card: #ffffff;
-      --card-foreground: #09090b;
-      --muted: #f4f4f5;
-      --muted-foreground: #71717a;
-      --border: #e4e4e7;
-      --ring: #18181b;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: var(--background);
-      color: var(--foreground);
-      /* Тонкая точечная сетка в стиле shadcn/ui */
-      background-image: radial-gradient(#e4e4e7 1.2px, transparent 1.2px);
-      background-size: 24px 24px;
-    }
-
-    /* Аккуратный скроллбар */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #d4d4d8;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #a1a1aa;
-    }
-
-    /* Анимация появления инспектора узла */
-    @keyframes popoverIn {
-      0% {
-        opacity: 0;
-        transform: translateY(8px) scale(0.97);
-      }
-      100% {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-    .shadcn-popover {
-      animation: popoverIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    /* Пульсирующее кольцо текущего урока (адаптировано под крупный узел) */
-    @keyframes subtlePulse {
-      0%, 100% {
-        box-shadow: 0 0 0 4px #ffffff, 0 0 0 7px #18181b;
-      }
-      50% {
-        box-shadow: 0 0 0 6px #ffffff, 0 0 0 10px rgba(24, 24, 27, 0.32);
-      }
-    }
-    .node-current-ring {
-      animation: subtlePulse 2.4s infinite ease-in-out;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Pedestrian Crossing: ESP32 + MQTT</title>
+<meta name="claude:search" content="Project plan for a smart pedestrian crossing. An infrared sensor on one ESP32 detects a waiting person and sends an MQTT message to a second ESP32 that switches a traffic light. Includes architecture diagram, wiring, topics, state machine, code and test plan. Styled as a dark or light technical long read.">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['Inter','sans-serif'],serif:['Lora','Georgia','serif'],mono:['JetBrains Mono','monospace']},colors:{darkCard:'#1a1a1a'}}}}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{overflow-x:hidden;width:100%;scrollbar-width:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar,.nsb::-webkit-scrollbar{display:none}
+.nsb{scrollbar-width:none}
+.rv{opacity:0;transform:translateY(16px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
+.rv.on{opacity:1;transform:none}
+details>summary{list-style:none}details>summary::-webkit-details-marker{display:none}
+.acc{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .4s cubic-bezier(.16,1,.3,1),opacity .3s}
+details[open] .acc{grid-template-rows:1fr;opacity:1}.acc>div{overflow:hidden}
+@keyframes lt{0%,30%{opacity:1}34%,100%{opacity:.15}}
+.l1{animation:lt 6s infinite}.l2{animation:lt 6s infinite 2s}.l3{animation:lt 6s infinite 4s}
+@keyframes flow{to{stroke-dashoffset:-20}}
+.flow{stroke-dasharray:6 4;animation:flow 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.l1,.l2,.l3,.flow{animation:none}.rv{transition:none}}
+</style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-zinc-900 selection:text-white">
+<body class="bg-[#fcfcfc] dark:bg-[#111] text-gray-700 dark:text-gray-300 font-serif text-[1.05rem] leading-[1.8] antialiased selection:bg-gray-200 dark:selection:bg-gray-800">
+<main class="max-w-2xl mx-auto px-5 sm:px-6 py-16 sm:py-28 w-full space-y-24">
 
-  <!-- Основной контейнер дорожной карты (расширен под крупные узлы) -->
-  <main class="flex-1 w-full max-w-3xl mx-auto px-4 pt-16 pb-36 relative">
+<header class="rv">
+  <svg viewBox="0 0 60 120" class="w-12 mb-6" aria-label="Traffic light">
+    <rect x="6" y="4" width="48" height="112" rx="12" fill="#222" stroke="#444"/>
+    <circle class="l1" cx="30" cy="30" r="13" fill="#ef4444"/>
+    <circle class="l2" cx="30" cy="60" r="13" fill="#f59e0b"/>
+    <circle class="l3" cx="30" cy="90" r="13" fill="#10b981"/>
+  </svg>
+  <h1 class="font-sans text-3xl sm:text-5xl font-bold tracking-tight mb-6 text-gray-900 dark:text-gray-100 leading-tight">Smart Pedestrian Crossing</h1>
+  <p class="font-sans text-lg sm:text-xl text-gray-500 dark:text-gray-400 leading-relaxed">A traffic light that notices a waiting person and reacts, instead of switching on a fixed timer. Two ESP32 boards, one infrared sensor, MQTT in between.</p>
+</header>
 
-    <!-- Динамически рендеримые уровни снизу вверх (Unit 4 -> Unit 3 -> Unit 2 -> Unit 1) -->
-    <div id="roadmap-container" class="flex flex-col gap-20 relative"></div>
-
-  </main>
-
-  <!-- Плавающая панель навигации в правом нижнем углу -->
-  <div class="fixed bottom-6 right-6 z-30 flex flex-col items-end gap-2.5">
-    <!-- Сводка текущего этапа и XP -->
-    <div class="rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs px-4 py-2 shadow-sm flex items-center gap-3 text-sm">
-      <span class="flex items-center gap-2 font-medium text-zinc-900">
-        <span class="w-2 h-2 rounded-full bg-zinc-900"></span>
-        <span id="stage-label">
-          uz/en
-        </span>
-      </span>
-      <span class="text-zinc-300">|</span>
-      <span class="font-semibold text-zinc-700 tabular-nums">light/dark</span>
-    </div>
-
-    <!-- Кнопки быстрого перехода к текущему узлу и перемещения вверх/вниз по карте -->
-    <div class="flex items-center gap-2">
-      <button
-        type="button"
-        onclick="scrollToActiveLesson()"
-        class="h-11 px-4 rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs shadow-sm text-sm font-medium text-zinc-900 hover:bg-zinc-50 active:scale-[0.98] transition flex items-center gap-2"
-        title="Перейти к текущему уроку"
-      >
-        <svg class="w-4 h-4 text-zinc-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M12 2v3"></path>
-          <path d="M12 19v3"></path>
-          <path d="M2 12h3"></path>
-          <path d="M19 12h3"></path>
-        </svg>
-        <span>Текущий</span>
-      </button>
-
-      <button
-        type="button"
-        onclick="window.scrollBy({ top: -540, behavior: 'smooth' })"
-        class="w-11 h-11 rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs shadow-sm flex items-center justify-center text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 active:scale-[0.97] transition"
-        aria-label="Подняться выше по карте"
-        title="Выше (к верхним кубкам)"
-      >
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="18 15 12 9 6 15"></polyline>
-        </svg>
-      </button>
-
-      <button
-        type="button"
-        onclick="window.scrollBy({ top: 540, behavior: 'smooth' })"
-        class="w-11 h-11 rounded-xl border border-zinc-200 bg-white/95 backdrop-blur-xs shadow-sm flex items-center justify-center text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 active:scale-[0.97] transition"
-        aria-label="Спуститься ниже по карте"
-        title="Ниже (к старту / Кубку 1)"
-      >
-        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-      </button>
-    </div>
+<section id="idea" class="rv">
+  <span class="font-sans text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 block">01. Idea</span>
+  <h2 class="font-sans text-2xl font-semibold mb-6 text-gray-900 dark:text-gray-100">The problem and the solution</h2>
+  <p class="mb-6">At the university entrance, students and guests wait for a light that changes after a fixed time. Often it is red with nobody waiting, or green too late. We replace the timer with a sensor: when a person stands at the curb, the light is requested automatically.</p>
+  <div class="space-y-6">
+    <div class="pl-4 border-l border-gray-300 dark:border-gray-700 font-sans text-sm sm:text-base text-gray-500 dark:text-gray-400"><span class="font-medium text-gray-800 dark:text-gray-200">In one line:</span> an infrared "call button" that needs no button.</div>
+    <div class="pl-4 border-l border-amber-500/60 font-sans text-sm sm:text-base text-gray-500 dark:text-gray-400"><span class="font-medium text-gray-800 dark:text-gray-200">Scope:</span> this is a working prototype with LEDs, not a replacement for a certified road signal.</div>
   </div>
+</section>
 
-  <!-- Интерактивный инспектор узла при клике (shadcn/ui Popover card) -->
-  <div id="node-popover" class="hidden fixed z-50 w-[348px] rounded-2xl border border-zinc-200 bg-white p-5 shadow-xl shadcn-popover">
-    <div class="flex items-start justify-between gap-2 mb-2.5">
-      <div class="flex items-center gap-2">
-        <span id="pop-badge" class="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border">
-          Статус
-        </span>
-        <span id="pop-xp" class="text-xs font-semibold text-zinc-500 tabular-nums">+15 XP</span>
-      </div>
-      <button type="button" onclick="closePopover()" class="text-zinc-400 hover:text-zinc-700 rounded-lg p-1 transition" aria-label="Закрыть">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-
-    <h3 id="pop-title" class="text-base font-semibold text-zinc-950 tracking-tight leading-snug">Название узла</h3>
-    <p id="pop-desc" class="text-sm text-zinc-500 mt-1.5 leading-relaxed">Описание задания или условия разблокировки.</p>
-
-    <div class="mt-5 pt-3.5 border-t border-zinc-100 flex items-center justify-end gap-2.5">
-      <button type="button" onclick="closePopover()" class="px-3.5 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition">
-        Закрыть
-      </button>
-      <button type="button" id="pop-action-btn" class="px-4 py-2 rounded-lg bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 transition">
-        Действие
-      </button>
-    </div>
+<section id="arch" class="rv">
+  <span class="font-sans text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 block">02. Architecture</span>
+  <h2 class="font-sans text-2xl font-semibold mb-6 text-gray-900 dark:text-gray-100">How the pieces talk</h2>
+  <div class="my-6 overflow-x-auto nsb">
+    <svg viewBox="0 0 640 230" class="min-w-[560px] w-full font-sans text-gray-700 dark:text-gray-300" role="img" aria-label="Architecture: sensor node, MQTT broker, signal node">
+      <g fill="none" stroke="currentColor" stroke-width="1.3">
+        <rect x="8" y="50" width="170" height="130" rx="12" class="text-gray-400 dark:text-gray-600"/>
+        <rect x="235" y="50" width="170" height="130" rx="12" stroke="#10b981"/>
+        <rect x="462" y="50" width="170" height="130" rx="12" class="text-gray-400 dark:text-gray-600"/>
+        <path class="flow" stroke="#10b981" d="M178 100H235"/><path class="flow" stroke="#10b981" d="M405 100H462"/>
+        <path stroke="#f59e0b" stroke-dasharray="3 3" d="M235 150H178M462 150H405"/>
+      </g>
+      <g text-anchor="middle" fill="currentColor">
+        <text x="93" y="30" font-size="11" opacity=".6">NODE 1</text><text x="320" y="30" font-size="11" opacity=".6">BROKER</text><text x="547" y="30" font-size="11" opacity=".6">NODE 2</text>
+        <text x="93" y="85" font-size="15" font-weight="600">ESP32 Sensor</text>
+        <text x="93" y="110" font-size="12" opacity=".7">IR sensor (GPIO34)</text>
+        <text x="93" y="130" font-size="12" opacity=".7">2 s dwell filter</text>
+        <text x="93" y="150" font-size="12" opacity=".7">heartbeat every 3 s</text>
+        <text x="320" y="85" font-size="15" font-weight="600" fill="#10b981">MQTT Broker</text>
+        <text x="320" y="110" font-size="12" opacity=".7">turin.iotserver.uz</text>
+        <text x="320" y="130" font-size="12" opacity=".7">university server</text>
+        <text x="547" y="85" font-size="15" font-weight="600">ESP32 Signal</text>
+        <text x="547" y="110" font-size="12" opacity=".7">state machine</text>
+        <text x="547" y="130" font-size="12" opacity=".7">R / Y / G LEDs</text>
+        <text x="547" y="150" font-size="12" opacity=".7">fail-safe timer</text>
+        <text x="206" y="92" font-size="10" fill="#10b981">request</text><text x="433" y="92" font-size="10" fill="#10b981">request</text>
+        <text x="206" y="168" font-size="10" fill="#f59e0b">heartbeat</text><text x="433" y="168" font-size="10" fill="#f59e0b">heartbeat</text>
+      </g>
+      <g transform="translate(528 188)">
+        <circle cx="0" cy="12" r="6" fill="#ef4444"/><circle cx="19" cy="12" r="6" fill="#f59e0b"/><circle cx="38" cy="12" r="6" fill="#10b981"/>
+      </g>
+      <text x="93" y="215" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">at the curb</text>
+      <text x="547" y="215" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6" transform="translate(0 0)"> </text>
+    </svg>
   </div>
+  <p>The sensor node never controls the light directly. It only reports facts ("someone is waiting"). The signal node decides what is safe to do. This keeps the safety logic in one place.</p>
+</section>
 
-  <!-- Компактное уведомление (shadcn/ui Toast) -->
-  <div id="toast-container" class="fixed bottom-6 left-6 z-50 pointer-events-none flex flex-col gap-2"></div>
+<section id="hw" class="rv">
+  <span class="font-sans text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 block">03. Hardware</span>
+  <h2 class="font-sans text-2xl font-semibold mb-6 text-gray-900 dark:text-gray-100">Parts and wiring</h2>
+  <div class="my-6 overflow-x-auto nsb font-sans text-sm">
+    <table class="w-full text-left border-collapse">
+      <thead><tr class="border-b border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100 font-medium"><th class="py-3 pr-4">Node</th><th class="py-3 px-4">Part</th><th class="py-3 pl-4">Pin</th></tr></thead>
+      <tbody class="divide-y divide-gray-100 dark:divide-gray-900 text-gray-600 dark:text-gray-400">
+        <tr><td class="py-3 pr-4 font-medium text-gray-800 dark:text-gray-200">1 Sensor</td><td class="py-3 px-4">IR obstacle sensor (FC-51 or E18-D80NK)</td><td class="py-3 pl-4 font-mono text-xs">OUT → GPIO34</td></tr>
+        <tr><td class="py-3 pr-4 font-medium text-gray-800 dark:text-gray-200">2 Signal</td><td class="py-3 px-4">Red LED + 220 Ω</td><td class="py-3 pl-4 font-mono text-xs">GPIO25</td></tr>
+        <tr><td class="py-3 pr-4 font-medium text-gray-800 dark:text-gray-200">2 Signal</td><td class="py-3 px-4">Yellow LED + 220 Ω</td><td class="py-3 pl-4 font-mono text-xs">GPIO26</td></tr>
+        <tr><td class="py-3 pr-4 font-medium text-gray-800 dark:text-gray-200">2 Signal</td><td class="py-3 px-4">Green LED + 220 Ω</td><td class="py-3 pl-4 font-mono text-xs">GPIO27</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pl-4 border-l border-amber-500/60 font-sans text-sm sm:text-base text-gray-500 dark:text-gray-400"><span class="font-medium text-gray-800 dark:text-gray-200">Common Pitfall:</span> many IR modules output 5 V when powered from 5 V. Power the sensor from 3V3, or the ESP32 input can be damaged. Also, cheap FC-51 range is only a few centimetres, so mount it close to where people stand.</div>
+</section>
 
-  <script>
-    /**
-     * Архитектура подъёма снизу вверх (увеличенный масштаб):
-     * - Обычные узлы: 76px (w-[76px] h-[76px])
-     * - Кубки: 92px (w-[92px] h-[92px]) + текстовый блок снизу
-     * - Горизонтальные смещения (offset) увеличены пропорционально крупным узлам.
-     */
-    const roadmapUnits = [
-      {
-        id: 'unit-1',
-        level: 1,
-        title: 'Уровень 1 — Базовый фундамент',
-        subtitle: 'Пройденный путь от старта до Кубка 1 уровня',
-        showStartBase: true,
-        nodes: [
-          { id: 'u1-1', type: 'lesson', title: 'Урок 1.1: Приветствия и знакомство', desc: 'Базовые фразы для старта диалога и представления себя.', xp: 15, status: 'completed', offset: 0 },
-          { id: 'u1-2', type: 'theory', title: 'Теория: Порядок слов и артикли', desc: 'Краткий справочник по построению базовых предложений.', xp: 10, status: 'completed', offset: 48 },
-          { id: 'u1-3', type: 'lesson', title: 'Урок 1.2: Заказ в кофейне', desc: 'Повседневная лексика, вежливые формулировки и оплата.', xp: 15, status: 'completed', offset: 72 },
-          { id: 'u1-4', type: 'chest',  title: 'Практика: Закрепление базы', desc: 'Короткий блок упражнений на распознавание фраз.', xp: 25, status: 'completed', offset: 26 },
-          { id: 'u1-5', type: 'lesson', title: 'Урок 1.3: Итог первого уровня', desc: 'Контрольный мини-сценарий перед получением Кубка 1.', xp: 20, status: 'completed', offset: -36 },
-          { id: 'cup-1', type: 'cup', cupLevel: 1, title: 'Кубок 1 уровня', desc: 'Трофей получен. Путь вверх к Уровню 2 открыт.', xp: 50, status: 'completed', offset: 0 }
-        ]
-      },
-      {
-        id: 'unit-2',
-        level: 2,
-        title: 'Уровень 2 — Подъём ко 2 кубку',
-        subtitle: 'Открытые уроки между Кубком 1 и Кубком 2 уровня',
-        showStartBase: false,
-        nodes: [
-          { id: 'u2-1', type: 'lesson', title: 'Урок 2.1: Ориентиры и маршрут', desc: 'Как спросить дорогу и понять указания направления.', xp: 15, status: 'completed', offset: -52 },
-          { id: 'u2-2', type: 'theory', title: 'Теория: Прошедшее время', desc: 'Разбор ключевых форм глаголов для описания событий.', xp: 15, status: 'completed', offset: -74 },
-          { id: 'u2-3', type: 'lesson', title: 'Урок 2.2: Планы на выходные', desc: 'Текущий урок: согласование встреч и повседневных дел.', xp: 20, status: 'current', offset: -28 },
-          { id: 'u2-4', type: 'lesson', title: 'Урок 2.3: Покупки и выбор', desc: 'Сравнение вариантов, уточнение деталей и покупка.', xp: 20, status: 'unlocked', offset: 40 },
-          { id: 'u2-5', type: 'chest',  title: 'Контрольный блок 2.4', desc: 'Проверочный этап перед финальным подъёмом ко 2 кубку.', xp: 30, status: 'unlocked', offset: 74 },
-          { id: 'u2-6', type: 'theory', title: 'Теория: Устойчивые связки', desc: 'Частотные выражения для более плавной речи.', xp: 15, status: 'unlocked', offset: 32 },
-          { id: 'u2-7', type: 'lesson', title: 'Урок 2.5: Рубеж перед Кубком 2', desc: 'Последний урок на пути к разблокировке Кубка 2 уровня.', xp: 25, status: 'unlocked', offset: -26 },
-          { id: 'cup-2', type: 'cup', cupLevel: 2, title: 'Кубок 2 уровня', desc: 'Завершите все открытые уроки от Кубка 1 до Кубка 2, чтобы получить трофей и открыть Уровень 3.', xp: 75, status: 'locked', offset: 0 }
-        ]
-      },
-      {
-        id: 'unit-3',
-        level: 3,
-        title: 'Уровень 3 — Подъём к 3 кубку',
-        subtitle: 'Откроется после получения Кубка 2 уровня',
-        showStartBase: false,
-        nodes: [
-          { id: 'u3-1', type: 'lesson', title: 'Урок 3.1: Деловая переписка', desc: 'Структура сообщений и уместный тон коммуникации.', xp: 20, status: 'locked', offset: 48 },
-          { id: 'u3-2', type: 'theory', title: 'Теория: Сложные конструкции', desc: 'Причинно-следственные и условные обороты.', xp: 20, status: 'locked', offset: 72 },
-          { id: 'u3-3', type: 'lesson', title: 'Урок 3.2: Аргументация', desc: 'Формулировка позиции и вежливые возражения.', xp: 25, status: 'locked', offset: 24 },
-          { id: 'u3-4', type: 'chest',  title: 'Практикум 3.3', desc: 'Комплексный разбор типовых рабочих ситуаций.', xp: 35, status: 'locked', offset: -40 },
-          { id: 'u3-5', type: 'lesson', title: 'Урок 3.4: Рубеж перед Кубком 3', desc: 'Итоговый урок уровня перед доступом к Кубку 3.', xp: 30, status: 'locked', offset: -60 },
-          { id: 'cup-3', type: 'cup', cupLevel: 3, title: 'Кубок 3 уровня', desc: 'Открывается после завершения всех уроков Уровня 3.', xp: 100, status: 'locked', offset: 0 }
-        ]
-      },
-      {
-        id: 'unit-4',
-        level: 4,
-        title: 'Уровень 4 — Вершина карты',
-        subtitle: 'Откроется после получения Кубка 3 уровня',
-        showStartBase: false,
-        nodes: [
-          { id: 'u4-1', type: 'lesson', title: 'Урок 4.1: Идиомы и подтекст', desc: 'Понимание образных выражений и скрытых смыслов.', xp: 25, status: 'locked', offset: -46 },
-          { id: 'u4-2', type: 'theory', title: 'Теория: Стилистические регистры', desc: 'Гибкое переключение между стилями речи.', xp: 25, status: 'locked', offset: -68 },
-          { id: 'u4-3', type: 'lesson', title: 'Урок 4.2: Публичный выступ', desc: 'Уверенная подача тезисов и ответы на вопросы.', xp: 30, status: 'locked', offset: -22 },
-          { id: 'cup-4', type: 'cup', cupLevel: 4, title: 'Кубок 4 уровня', desc: 'Финальный кубок верхней ступени дорожной карты.', xp: 150, status: 'locked', offset: 0 }
-        ]
-      }
-    ];
+<section id="mqtt" class="rv">
+  <span class="font-sans text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 block">04. Messages</span>
+  <h2 class="font-sans text-2xl font-semibold mb-6 text-gray-900 dark:text-gray-100">MQTT topics</h2>
+  <p class="mb-4">Broker: <span class="font-mono text-[0.9rem]">turin.iotserver.uz</span>. It is shared, so every topic starts with a unique team prefix.</p>
+  <div class="my-6 overflow-x-auto nsb font-sans text-sm">
+    <table class="w-full text-left border-collapse">
+      <thead><tr class="border-b border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100 font-medium"><th class="py-3 pr-4">Topic</th><th class="py-3 px-4">From → To</th><th class="py-3 pl-4">Payload</th></tr></thead>
+      <tbody class="divide-y divide-gray-100 dark:divide-gray-900 text-gray-600 dark:text-gray-400 font-mono text-xs">
+        <tr><td class="py-3 pr-4">team1/crossing/request</td><td class="py-3 px-4 font-sans">Node 1 → Node 2</td><td class="py-3 pl-4">{"waiting":true}</td></tr>
+        <tr><td class="py-3 pr-4">team1/crossing/heartbeat</td><td class="py-3 px-4 font-sans">Node 1 → Node 2</td><td class="py-3 pl-4">1 (every 3 s)</td></tr>
+        <tr><td class="py-3 pr-4">team1/crossing/state</td><td class="py-3 px-4 font-sans">Node 2 → all</td><td class="py-3 pl-4">RED | GREEN | …</td></tr>
+        <tr><td class="py-3 pr-4">team1/crossing/status</td><td class="py-3 px-4 font-sans">Last Will</td><td class="py-3 pl-4">online | offline</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
 
-    let totalXP = 340;
-    let activePopoverNodeId = null;
+<section id="logic" class="rv">
+  <span class="font-sans text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 block">05. Logic</span>
+  <h2 class="font-sans text-2xl font-semibold mb-6 text-gray-900 dark:text-gray-100">Signal cycle</h2>
+  <p class="mb-4">The light never jumps straight to green. After a request it keeps red for a safety delay, then runs a fixed cycle. New requests are ignored until the cycle ends.</p>
+  <div class="my-8 font-sans">
+    <div class="flex w-full h-10 rounded-lg overflow-hidden text-xs font-medium text-white text-center leading-10">
+      <div class="bg-red-500/90" style="flex:5">Red 5 s</div>
+      <div class="bg-emerald-500/90" style="flex:10">Green 10 s</div>
+      <div class="bg-amber-500/90" style="flex:3">Y 3 s</div>
+      <div class="bg-gray-500/70" style="flex:8">Cooldown 8 s</div>
+    </div>
+    <div class="flex justify-between mt-2 text-xs text-gray-400 dark:text-gray-500"><span>request accepted</span><span>back to idle</span></div>
+  </div>
+  <ol class="font-sans text-sm space-y-4 text-gray-600 dark:text-gray-400">
+    <li class="flex gap-3"><span class="mt-1 w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span><span><b class="text-gray-800 dark:text-gray-200">RED (idle).</b> Waits for a request.</span></li>
+    <li class="flex gap-3"><span class="mt-1 w-2.5 h-2.5 rounded-full bg-red-500 shrink-0"></span><span><b class="text-gray-800 dark:text-gray-200">REQUESTED.</b> Request received, minimum red time counts down.</span></li>
+    <li class="flex gap-3"><span class="mt-1 w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span><span><b class="text-gray-800 dark:text-gray-200">GREEN.</b> Safe to cross.</span></li>
+    <li class="flex gap-3"><span class="mt-1 w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span><span><b class="text-gray-800 dark:text-gray-200">YELLOW.</b> Warning, finish crossing.</span></li>
+    <li class="flex gap-3"><span class="mt-1 w-2.5 h-2.5 rounded-full bg-gray-500 shrink-0"></span><span><b class="text-gray-800 dark:text-gray-200">COOLDOWN.</b> Red again, requests ignored, then back to idle.</span></li>
+    <li class="flex gap-3"><span class="mt-1 w-2.5 h-2.5 rounded-full border border-amber-500 shrink-0"></span><span><b class="text-gray-800 dark:text-gray-200">FAILSAFE.</b> No heartbeat for 10 s: the light runs a plain fixed timer until the sensor returns.</span></li>
+  </ol>
+  <div class="mt-8 pl-4 border-l border-gray-300 dark:border-gray-700 font-sans text-sm sm:text-base text-gray-500 dark:text-gray-400"><span class="font-medium text-gray-800 dark:text-gray-200">Intuition Check:</span> the sensor says "someone is here". Only the light decides "now is safe".</div>
+</section>
 
-    // Увеличенные монохромные SVG-иконки в стиле Lucide
-    function getNodeIcon(node) {
-      if (node.type === 'cup') {
-        return `
-          <div class="relative flex items-center justify-center">
-            <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
-              <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
-              <path d="M4 22h16"></path>
-              <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
-              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
-              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
-            </svg>
-            <span class="absolute -bottom-2 -right-2.5 text-xs font-bold px-1.5 py-0.5 rounded-md bg-white border border-current leading-none tabular-nums shadow-2xs">
-              ${node.cupLevel}
-            </span>
-          </div>
-        `;
-      }
+<section id="code" class="rv">
+  <span class="font-sans text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 block">06. Code</span>
+  <h2 class="font-sans text-2xl font-semibold mb-6 text-gray-900 dark:text-gray-100">Core logic (Arduino, PubSubClient)</h2>
+  <details class="group my-4 py-3 border-y border-gray-200 dark:border-gray-800/80 font-sans">
+    <summary class="cursor-pointer font-medium text-gray-800 dark:text-gray-200 flex items-center justify-between select-none"><span>Node 1: sensor</span><svg class="w-4 h-4 text-gray-400 transition-transform duration-300 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg></summary>
+    <div class="acc"><div class="mt-4"><div class="rounded-lg bg-gray-100/70 dark:bg-gray-900/40 border border-gray-200/50 dark:border-gray-800/40 p-5 overflow-x-auto nsb font-mono text-[0.85rem] text-gray-800 dark:text-gray-200"><pre class="leading-relaxed"><code>const int IR_PIN = 34;          // LOW = object detected
+const uint32_t DWELL_MS = 2000; // must stand 2 s
+uint32_t since = 0; bool sent = false;
 
-      if (node.status === 'locked') {
-        return `
-          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-        `;
-      }
+void loop() {
+  if (!mqtt.connected()) reconnect(); // sets Last Will
+  mqtt.loop();
 
-      if (node.status === 'completed' && node.type === 'lesson') {
-        return `
-          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
-        `;
-      }
+  bool seen = digitalRead(IR_PIN) == LOW;
+  if (!seen)       { since = 0; sent = false; }
+  else if (!since)   since = millis();
+  else if (!sent &amp;&amp; millis() - since &gt;= DWELL_MS) {
+    mqtt.publish(T_REQUEST, "{\"waiting\":true}");
+    sent = true;
+  }
 
-      if (node.type === 'theory') {
-        return `
-          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
-            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
-          </svg>
-        `;
-      }
+  static uint32_t hb;
+  if (millis() - hb &gt; 3000) { hb = millis(); mqtt.publish(T_HB, "1"); }
+}</code></pre></div></div></div>
+  </details>
+  <details class="group my-4 py-3 border-y border-gray-200 dark:border-gray-800/80 font-sans">
+    <summary class="cursor-pointer font-medium text-gray-800 dark:text-gray-200 flex items-center justify-between select-none"><span>Node 2: traffic light</span><svg class="w-4 h-4 text-gray-400 transition-transform duration-300 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg></summary>
+    <div class="acc"><div class="mt-4"><div class="rounded-lg bg-gray-100/70 dark:bg-gray-900/40 border border-gray-200/50 dark:border-gray-800/40 p-5 overflow-x-auto nsb font-mono text-[0.85rem] text-gray-800 dark:text-gray-200"><pre class="leading-relaxed"><code>enum State { RED, REQUESTED, GREEN, YELLOW, COOLDOWN, FAILSAFE };
+State st = RED; uint32_t t0 = 0, lastHb = 0;
 
-      if (node.type === 'chest') {
-        return `
-          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
-            <path d="m3.3 7 8.7 5 8.7-5"></path>
-            <path d="M12 22V12"></path>
-          </svg>
-        `;
-      }
+void onMsg(char* topic, byte* p, unsigned n) {
+  if (!strcmp(topic, T_HB)) {
+    lastHb = millis();
+    if (st == FAILSAFE) go(RED);      // sensor is back
+  }
+  if (!strcmp(topic, T_REQUEST) &amp;&amp; st == RED) go(REQUESTED);
+}
 
-      return `
-        <svg class="w-7 h-7 translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg>
-      `;
-    }
+void loop() {
+  mqtt.loop();
+  uint32_t dt = millis() - t0;
+  if (millis() - lastHb &gt; 10000 &amp;&amp; st != FAILSAFE) go(FAILSAFE);
+  switch (st) {
+    case REQUESTED: if (dt &gt; 5000)  go(GREEN);    break;
+    case GREEN:     if (dt &gt; 10000) go(YELLOW);   break;
+    case YELLOW:    if (dt &gt; 3000)  go(COOLDOWN); break;
+    case COOLDOWN:  if (dt &gt; 8000)  go(RED);      break;
+    case FAILSAFE:  fixedTimerCycle();            break;
+    default: break;
+  }
+}
+// go(s): set st, t0 = millis(), drive LEDs, publish T_STATE</code></pre></div></div></div>
+  </details>
+</section>
 
-    // Проверка завершения уроков между кубками и открытие следующего кубка
-    function evaluateProgression() {
-      const unit2 = roadmapUnits.find(u => u.id === 'unit-2');
-      const unit2Lessons = unit2.nodes.filter(n => n.type !== 'cup');
-      const cup2 = unit2.nodes.find(n => n.id === 'cup-2');
+<section id="test" class="rv">
+  <span class="font-sans text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 block">07. Testing</span>
+  <h2 class="font-sans text-2xl font-semibold mb-6 text-gray-900 dark:text-gray-100">Test plan</h2>
+  <div class="my-6 overflow-x-auto nsb font-sans text-sm">
+    <table class="w-full text-left border-collapse">
+      <thead><tr class="border-b border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-100 font-medium"><th class="py-3 pr-4">Scenario</th><th class="py-3 pl-4">Expected result</th></tr></thead>
+      <tbody class="divide-y divide-gray-100 dark:divide-gray-900 text-gray-600 dark:text-gray-400">
+        <tr><td class="py-3 pr-4">Person walks past quickly</td><td class="py-3 pl-4">No request, light stays red</td></tr>
+        <tr><td class="py-3 pr-4">Person stands 2+ s</td><td class="py-3 pl-4">Request, red 5 s, then green</td></tr>
+        <tr><td class="py-3 pr-4">Second person during cycle</td><td class="py-3 pl-4">Ignored until cooldown ends</td></tr>
+        <tr><td class="py-3 pr-4">Sensor unplugged</td><td class="py-3 pl-4">Failsafe after 10 s</td></tr>
+        <tr><td class="py-3 pr-4">Sensor reconnects</td><td class="py-3 pl-4">Returns to normal automatically</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <details class="group my-6 py-3 border-y border-gray-200 dark:border-gray-800/80 font-sans">
+    <summary class="cursor-pointer font-medium text-gray-800 dark:text-gray-200 flex items-center justify-between select-none"><span>Possible extensions</span><svg class="w-4 h-4 text-gray-400 transition-transform duration-300 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg></summary>
+    <div class="acc"><div class="mt-4 pt-2 text-base font-serif space-y-3">
+      <p><b class="font-sans">Dashboard.</b> Node-RED showing requests per hour and the current light state.</p>
+      <p><b class="font-sans">Logging.</b> Store events in a database to see the busiest times of day.</p>
+      <p><b class="font-sans">Night mode.</b> No requests for a long time: blink yellow or sleep to save power.</p>
+      <p><b class="font-sans">Better sensing.</b> Add an ultrasonic or PIR sensor and require both to agree.</p>
+    </div></div>
+  </details>
+</section>
 
-      if (unit2Lessons.every(n => n.status === 'completed') && cup2.status === 'locked') {
-        cup2.status = 'current';
-        cup2.desc = 'Все уроки Уровня 2 пройдены! Нажмите, чтобы получить Кубок 2 и открыть Уровень 3.';
-        showToast('Все уроки пройдены — Кубок 2 уровня разблокирован!');
-      }
+</main>
 
-      const unit3 = roadmapUnits.find(u => u.id === 'unit-3');
-      const unit3Lessons = unit3.nodes.filter(n => n.type !== 'cup');
-      const cup3 = unit3.nodes.find(n => n.id === 'cup-3');
+<div class="fixed left-4 sm:left-6 z-50 font-sans max-w-[calc(100vw-2rem)]" style="bottom:calc(1rem + env(safe-area-inset-bottom,0px))">
+  <nav id="menu" class="absolute bottom-full left-0 mb-3 w-[240px] bg-white/95 dark:bg-darkCard/95 backdrop-blur-md rounded-xl p-2 transition-all duration-300 opacity-0 translate-y-2 scale-95 pointer-events-none shadow-2xl border border-gray-200/60 dark:border-gray-800/80">
+    <ul class="flex flex-col space-y-1 text-sm">
+      <li><a href="#idea" class="block px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10">01. Idea</a></li>
+      <li><a href="#arch" class="block px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10">02. Architecture</a></li>
+      <li><a href="#hw" class="block px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10">03. Hardware</a></li>
+      <li><a href="#mqtt" class="block px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10">04. MQTT topics</a></li>
+      <li><a href="#logic" class="block px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10">05. Signal cycle</a></li>
+      <li><a href="#code" class="block px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10">06. Code</a></li>
+      <li><a href="#test" class="block px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10">07. Testing</a></li>
+    </ul>
+  </nav>
+  <div class="bg-white/90 dark:bg-darkCard/90 backdrop-blur-md text-gray-800 dark:text-gray-200 rounded-full px-4 py-2.5 shadow-2xl flex items-center gap-3 select-none border border-gray-200/60 dark:border-gray-800/80">
+    <button id="idx" class="text-xs sm:text-sm font-medium">Index</button>
+    <div class="w-px h-3.5 bg-gray-200 dark:bg-white/20"></div>
+    <button id="th" class="text-xs sm:text-sm font-medium">Theme</button>
+    <div class="w-px h-3.5 bg-gray-200 dark:bg-white/20"></div>
+    <div id="pr" class="text-xs sm:text-sm font-medium tabular-nums min-w-[3ch] text-right">0%</div>
+  </div>
+</div>
 
-      if (unit3Lessons.length > 0 && unit3Lessons.every(n => n.status !== 'locked') && unit3Lessons.every(n => n.status === 'completed') && cup3.status === 'locked') {
-        cup3.status = 'current';
-        cup3.desc = 'Все уроки Уровня 3 пройдены! Нажмите, чтобы получить Кубок 3 и открыть Уровень 4.';
-        showToast('Кубок 3 уровня разблокирован!');
-      }
-
-      document.getElementById('xp-counter').textContent = `${totalXP} XP`;
-    }
-
-    // Отрисовка карты снизу вверх
-    function renderRoadmap() {
-      evaluateProgression();
-      const container = document.getElementById('roadmap-container');
-      container.innerHTML = '';
-
-      const unitsTopToBottom = [...roadmapUnits].reverse();
-
-      unitsTopToBottom.forEach((unit) => {
-        const completedCount = unit.nodes.filter(n => n.status === 'completed').length;
-        const totalCount = unit.nodes.length;
-        const isUnitCompleted = completedCount === totalCount;
-        const isUnitLocked = unit.nodes.every(n => n.status === 'locked');
-
-        const section = document.createElement('section');
-        section.id = unit.id;
-        section.className = 'relative';
-
-        let statusBadge = '';
-        if (isUnitCompleted) {
-          statusBadge = `<span class="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs font-medium text-zinc-700 tabular-nums">Пройден (${completedCount}/${totalCount})</span>`;
-        } else if (isUnitLocked) {
-          statusBadge = `<span class="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-500">Заблокировано</span>`;
-        } else {
-          statusBadge = `<span class="inline-flex items-center rounded-md border border-zinc-900 bg-zinc-900 px-2.5 py-0.5 text-xs font-medium text-white tabular-nums">Открыто • ${completedCount}/${totalCount}</span>`;
-        }
-
-        // Шапка уровня
-        const headerHtml = `
-          <div class="mb-12">
-            <div class="relative flex items-center justify-center mb-2.5">
-              <div class="w-full border-t border-zinc-200"></div>
-              <div class="bg-white px-4 flex items-center gap-2.5 shrink-0">
-                <span class="text-sm font-semibold tracking-tight text-zinc-900">${unit.title}</span>
-                ${statusBadge}
-              </div>
-              <div class="w-full border-t border-zinc-200"></div>
-            </div>
-            <p class="text-center text-sm text-zinc-500">${unit.subtitle}</p>
-          </div>
-        `;
-
-        // Узлы в порядке снизу вверх; увеличенный вертикальный шаг (gap-12 = 48px)
-        const reversedNodes = [...unit.nodes].reverse();
-        const nodesWrapper = document.createElement('div');
-        nodesWrapper.className = 'relative flex flex-col items-center gap-12 py-2';
-
-        reversedNodes.forEach((node, revIdx) => {
-          const row = document.createElement('div');
-          row.className = 'relative flex items-center justify-center w-full';
-
-          /**
-           * Точный расчёт соединительного SVG-пути под крупные иконки:
-           * - Обычный узел: высота 76px -> линия стартует на top: 74px, проходит зазор ~52px до верхнего края нижнего узла.
-           * - Кубок: высота кнопки 92px + подпись ~54px (итого ~146px) + зазор 48px = 194px.
-           *   Чтобы линия не наезжала на текст под кубком, стартуем от bottom текста (top: 150px) и ведём 46px вниз к следующему узлу.
-           */
-          let connectorHtml = '';
-          if (revIdx < reversedNodes.length - 1) {
-            const lowerNode = reversedNodes[revIdx + 1];
-            const isSegmentActive = lowerNode.status === 'completed' && node.status !== 'locked';
-
-            const isCurrentCup = node.type === 'cup';
-            const topY = isCurrentCup ? 150 : 74;
-            const pathHeight = isCurrentCup ? 46 : 52;
-            const midY = pathHeight / 2;
-
-            connectorHtml = `
-              <svg class="absolute pointer-events-none z-0 overflow-visible" style="top: ${topY}px;" width="240" height="${pathHeight}" viewBox="-120 0 240 ${pathHeight}">
-                <path d="M ${node.offset} 0 C ${node.offset} ${midY}, ${lowerNode.offset} ${midY}, ${lowerNode.offset} ${pathHeight}"
-                      fill="none"
-                      stroke="${isSegmentActive ? '#71717a' : '#d4d4d8'}"
-                      stroke-width="2.25"
-                      stroke-linecap="round"
-                      stroke-dasharray="${isSegmentActive ? 'none' : '5 5'}" />
-              </svg>
-            `;
-          }
-
-          const isCup = node.type === 'cup';
-          // Крупные кнопки: 92x92 для кубков и 76x76 для уроков
-          const sizeClass = isCup ? 'w-[92px] h-[92px] rounded-3xl' : 'w-[76px] h-[76px] rounded-full';
-          let stateClasses = '';
-          let currentBadge = '';
-
-          if (node.status === 'completed') {
-            stateClasses = isCup
-              ? 'bg-zinc-50 border-2 border-zinc-900 text-zinc-950 shadow-sm hover:bg-zinc-100/80'
-              : 'bg-zinc-50 border-2 border-zinc-300 text-zinc-800 shadow-xs hover:bg-zinc-100';
-          } else if (node.status === 'current') {
-            stateClasses = 'bg-zinc-900 border-2 border-zinc-900 text-white shadow-lg node-current-ring hover:bg-zinc-800';
-            currentBadge = `
-              <div class="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-md bg-zinc-900 text-white text-[11px] font-semibold tracking-wider uppercase shadow-sm">
-                Текущий
-              </div>
-            `;
-          } else if (node.status === 'unlocked') {
-            stateClasses = 'bg-white border-2 border-zinc-300 text-zinc-900 shadow-sm hover:border-zinc-900 hover:bg-zinc-50';
-          } else {
-            stateClasses = isCup
-              ? 'bg-zinc-100/90 border-2 border-dashed border-zinc-300 text-zinc-400 cursor-pointer hover:border-zinc-400'
-              : 'bg-zinc-100/80 border-2 border-zinc-200 text-zinc-400 cursor-pointer hover:border-zinc-300';
-          }
-
-          let cupMetaHtml = '';
-          if (isCup) {
-            const cupLabel = node.status === 'completed'
-              ? 'Получен'
-              : (node.status === 'current' ? 'Готов к получению' : `Уровень ${node.cupLevel}`);
-            const cupBadgeStyle = node.status === 'completed'
-              ? 'text-zinc-900 bg-zinc-100 border-zinc-300'
-              : (node.status === 'current' ? 'text-zinc-950 bg-zinc-200/80 border-zinc-400' : 'text-zinc-500 bg-zinc-50 border-zinc-200');
-
-            cupMetaHtml = `
-              <div class="mt-3 flex flex-col items-center text-center">
-                <span class="text-sm font-semibold text-zinc-900 tracking-tight leading-tight">${node.title}</span>
-                <span class="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${cupBadgeStyle}">
-                  ${cupLabel}
-                </span>
-              </div>
-            `;
-          }
-
-          row.innerHTML = `
-            ${connectorHtml}
-            <div id="${node.id}" class="relative z-10 flex flex-col items-center" style="transform: translateX(${node.offset}px);">
-              ${currentBadge}
-              <button
-                type="button"
-                onclick="handleNodeClick(event, '${unit.id}', '${node.id}')"
-                class="${sizeClass} ${stateClasses} flex items-center justify-center transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 active:scale-95"
-                aria-label="${node.title}"
-              >
-                ${getNodeIcon(node)}
-              </button>
-              ${cupMetaHtml}
-            </div>
-          `;
-
-          nodesWrapper.appendChild(row);
-        });
-
-        section.innerHTML = headerHtml;
-        section.appendChild(nodesWrapper);
-
-        // Основание старта в самом низу карты (под первым узлом Уровня 1)
-        if (unit.showStartBase) {
-          const startBase = document.createElement('div');
-          startBase.className = 'mt-8 flex flex-col items-center';
-          startBase.innerHTML = `
-            <div class="w-0.5 h-7 bg-zinc-300 mb-2.5"></div>
-            <div class="inline-flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-600 shadow-xs">
-              <span class="w-2.5 h-2.5 rounded-full bg-zinc-400"></span>
-              <span>Старт • Основание пути</span>
-            </div>
-          `;
-          section.appendChild(startBase);
-        }
-
-        container.appendChild(section);
-      });
-    }
-
-    // Открытие поповера-инспектора для узла
-    function handleNodeClick(event, unitId, nodeId) {
-      event.stopPropagation();
-      const unit = roadmapUnits.find(u => u.id === unitId);
-      const node = unit.nodes.find(n => n.id === nodeId);
-      const btn = event.currentTarget;
-
-      const popover = document.getElementById('node-popover');
-      if (!popover.classList.contains('hidden') && activePopoverNodeId === nodeId) {
-        closePopover();
-        return;
-      }
-
-      activePopoverNodeId = nodeId;
-
-      const popBadge = document.getElementById('pop-badge');
-      const popXp = document.getElementById('pop-xp');
-      const popTitle = document.getElementById('pop-title');
-      const popDesc = document.getElementById('pop-desc');
-      const popActionBtn = document.getElementById('pop-action-btn');
-
-      popTitle.textContent = node.title;
-      popDesc.textContent = node.desc;
-      popXp.textContent = `+${node.xp} XP`;
-
-      if (node.status === 'completed') {
-        popBadge.textContent = node.type === 'cup' ? 'Кубок получен' : 'Пройдено';
-        popBadge.className = 'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border border-zinc-200 bg-zinc-100 text-zinc-800';
-        popActionBtn.textContent = node.type === 'cup' ? 'Понятно' : 'Повторить (+5 XP)';
-        popActionBtn.className = 'px-4 py-2 rounded-lg border border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-900 hover:bg-zinc-100 transition';
-        popActionBtn.onclick = () => {
-          if (node.type !== 'cup') {
-            totalXP += 5;
-            showToast('Повторение выполнено: +5 XP');
-            renderRoadmap();
-          }
-          closePopover();
-        };
-      } else if (node.status === 'current' || node.status === 'unlocked') {
-        popBadge.textContent = node.status === 'current' ? 'Текущий этап' : 'Открыто';
-        popBadge.className = 'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border border-zinc-900 bg-zinc-900 text-white';
-        popActionBtn.textContent = node.type === 'cup' ? `Забрать Кубок ${node.cupLevel}` : 'Завершить урок';
-        popActionBtn.className = 'px-4 py-2 rounded-lg bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 transition';
-        popActionBtn.onclick = () => {
-          completeNode(unitId, nodeId);
-          closePopover();
-        };
-      } else {
-        popBadge.textContent = 'Заблокировано';
-        popBadge.className = 'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium border border-zinc-200 bg-zinc-50 text-zinc-500';
-        popActionBtn.textContent = 'К текущему уроку';
-        popActionBtn.className = 'px-4 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-900 hover:bg-zinc-50 transition';
-        popActionBtn.onclick = () => {
-          closePopover();
-          scrollToActiveLesson();
-        };
-      }
-
-      popover.classList.remove('hidden');
-      const rect = btn.getBoundingClientRect();
-      const popWidth = 348;
-      const popHeight = popover.offsetHeight || 200;
-
-      let left = rect.left + rect.width / 2 - popWidth / 2;
-      left = Math.max(12, Math.min(window.innerWidth - popWidth - 12, left));
-
-      let top = rect.top - popHeight - 14;
-      if (top < 16) {
-        top = Math.min(window.innerHeight - popHeight - 16, rect.bottom + 14);
-      }
-
-      popover.style.left = `${left}px`;
-      popover.style.top = `${top}px`;
-    }
-
-    // Завершение урока и открытие следующего кубка / уровня выше
-    function completeNode(unitId, nodeId) {
-      const unit = roadmapUnits.find(u => u.id === unitId);
-      const node = unit.nodes.find(n => n.id === nodeId);
-      if (!node || node.status === 'completed') return;
-
-      const wasCurrent = node.status === 'current';
-      node.status = 'completed';
-      totalXP += node.xp;
-
-      if (wasCurrent) {
-        const nextOpen = unit.nodes.find(n => n.status === 'unlocked');
-        if (nextOpen) {
-          nextOpen.status = 'current';
-        }
-      }
-
-      if (node.id === 'cup-2') {
-        const unit3 = roadmapUnits.find(u => u.id === 'unit-3');
-        unit3.subtitle = 'Открытый подъём от Кубка 2 до Кубка 3 уровня';
-        unit3.nodes.forEach((n, idx) => {
-          if (n.type !== 'cup') {
-            n.status = idx === 0 ? 'current' : 'unlocked';
-          }
-        });
-        document.getElementById('stage-label').textContent = 'Кубок 2 → Кубок 3';
-        showToast(`Кубок 2 получен (+${node.xp} XP)! Уровень 3 открыт выше.`);
-      } else if (node.id === 'cup-3') {
-        const unit4 = roadmapUnits.find(u => u.id === 'unit-4');
-        unit4.subtitle = 'Открытый подъём от Кубка 3 до Кубка 4 уровня';
-        unit4.nodes.forEach((n, idx) => {
-          if (n.type !== 'cup') {
-            n.status = idx === 0 ? 'current' : 'unlocked';
-          }
-        });
-        document.getElementById('stage-label').textContent = 'Кубок 3 → Кубок 4';
-        showToast(`Кубок 3 получен (+${node.xp} XP)! Уровень 4 открыт выше.`);
-      } else {
-        showToast(`Урок выполнен: +${node.xp} XP`);
-      }
-
-      renderRoadmap();
-    }
-
-    function closePopover() {
-      const popover = document.getElementById('node-popover');
-      popover.classList.add('hidden');
-      activePopoverNodeId = null;
-    }
-
-    document.addEventListener('click', (e) => {
-      const popover = document.getElementById('node-popover');
-      if (!popover.classList.contains('hidden') && !popover.contains(e.target)) {
-        closePopover();
-      }
-    });
-
-    // Центровка экрана на текущем активном узле подъёма
-    function scrollToActiveLesson(instant = false) {
-      closePopover();
-      let targetNode = null;
-
-      for (const unit of roadmapUnits) {
-        const current = unit.nodes.find(n => n.status === 'current');
-        if (current) {
-          targetNode = current;
-          break;
-        }
-      }
-
-      if (!targetNode) return;
-      const el = document.getElementById(targetNode.id);
-      if (!el) return;
-
-      const rect = el.getBoundingClientRect();
-      const desiredTop = window.scrollY + rect.top - (window.innerHeight * 0.52) + (rect.height / 2);
-
-      window.scrollTo({
-        top: Math.max(0, desiredTop),
-        behavior: instant ? 'auto' : 'smooth'
-      });
-    }
-
-    function showToast(message) {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      toast.className = 'pointer-events-auto flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-medium text-zinc-900 shadow-lg transition-all duration-200';
-      toast.innerHTML = `
-        <span class="w-2 h-2 rounded-full bg-zinc-900 shrink-0"></span>
-        <span>${message}</span>
-      `;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(4px)';
-        setTimeout(() => toast.remove(), 200);
-      }, 2600);
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      renderRoadmap();
-      requestAnimationFrame(() => {
-        scrollToActiveLesson(true);
-      });
-    });
-  </script>
+<script>
+(function(){
+  var root=document.documentElement;
+  if(window.matchMedia&&!window.matchMedia('(prefers-color-scheme: dark)').matches){root.classList.remove('dark')}
+  try{var s=localStorage.getItem('theme');if(s==='light')root.classList.remove('dark');if(s==='dark')root.classList.add('dark')}catch(e){}
+  document.getElementById('th').addEventListener('click',function(){
+    root.classList.toggle('dark');
+    try{localStorage.setItem('theme',root.classList.contains('dark')?'dark':'light')}catch(e){}
+  });
+  var obs=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('on',e.isIntersecting)})},{rootMargin:'0px 0px -5% 0px',threshold:.05});
+  document.querySelectorAll('.rv').forEach(function(x){obs.observe(x)});
+  var menu=document.getElementById('menu'),open=false;
+  function set(o){open=o;['opacity-0','translate-y-2','scale-95','pointer-events-none'].forEach(function(c){menu.classList.toggle(c,!o)})}
+  document.getElementById('idx').addEventListener('click',function(){set(!open)});
+  menu.addEventListener('click',function(){set(false)});
+  window.addEventListener('scroll',function(){
+    var h=document.documentElement.scrollHeight-window.innerHeight;
+    document.getElementById('pr').textContent=Math.min(100,Math.max(0,Math.round(window.scrollY/h*100)))+'%';
+  });
+})();
+</script>
 </body>
 </html>
