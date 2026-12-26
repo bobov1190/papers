@@ -11,7 +11,16 @@
       "updatedAt": 1798309255686
     }
   ],
-  "todos": [],
+  "todos": [
+    {
+      "id": "my4qy9ic3r36",
+      "task": "Wake up at 8am",
+      "due": null,
+      "high": false,
+      "done": false,
+      "updatedAt": 1798309342885
+    }
+  ],
   "messages": [],
   "team": []
 }
