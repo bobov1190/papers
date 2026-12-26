@@ -17,8 +17,9 @@
       "task": "Wake up at 8am",
       "due": null,
       "high": false,
-      "done": false,
-      "updatedAt": 1798309342885
+      "done": true,
+      "updatedAt": 1798309346226,
+      "doneAt": "2026-12-26T18:22:26.226Z"
     }
   ],
   "messages": [],
