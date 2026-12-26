@@ -1,2 +1,297 @@
-# itogi-2026.html
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>2026: мои проекты</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            border: 'hsl(var(--border))',
+            background: 'hsl(var(--background))',
+            foreground: 'hsl(var(--foreground))',
+            card: {
+              DEFAULT: 'hsl(var(--card))',
+              foreground: 'hsl(var(--card-foreground))',
+            },
+            primary: {
+              DEFAULT: 'hsl(var(--primary))',
+              foreground: 'hsl(var(--primary-foreground))',
+            },
+            secondary: {
+              DEFAULT: 'hsl(var(--secondary))',
+              foreground: 'hsl(var(--secondary-foreground))',
+            },
+            muted: {
+              DEFAULT: 'hsl(var(--muted))',
+              foreground: 'hsl(var(--muted-foreground))',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --background: 0 0% 100%;
+      --foreground: 240 10% 3.9%;
+      --card: 0 0% 100%;
+      --card-foreground: 240 10% 3.9%;
+      --primary: 240 5.9% 10%;
+      --primary-foreground: 0 0% 98%;
+      --secondary: 240 4.8% 95.9%;
+      --secondary-foreground: 240 5.9% 10%;
+      --muted: 240 4.8% 95.9%;
+      --muted-foreground: 240 3.8% 46.1%;
+      --border: 240 5.9% 90%;
+    }
 
+    .dark {
+      --background: 240 10% 3.9%;
+      --foreground: 0 0% 98%;
+      --card: 240 10% 3.9%;
+      --card-foreground: 0 0% 98%;
+      --primary: 0 0% 98%;
+      --primary-foreground: 240 5.9% 10%;
+      --secondary: 240 3.7% 15.9%;
+      --secondary-foreground: 0 0% 98%;
+      --muted: 240 3.7% 15.9%;
+      --muted-foreground: 240 5% 64.9%;
+      --border: 240 3.7% 15.9%;
+    }
+  </style>
+  <script>
+    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+</head>
+<body class="bg-background text-foreground font-sans antialiased selection:bg-primary selection:text-primary-foreground">
+  <div class="mx-auto max-w-4xl px-5 py-14 sm:px-8 sm:py-20">
+
+    <!-- Header -->
+    <header class="flex flex-col gap-6 border-b border-border pb-10">
+      <div class="flex items-center justify-between gap-4">
+        <span class="inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
+          Итоги года · GitHub
+        </span>
+        <button
+          type="button"
+          onclick="document.documentElement.classList.toggle('dark')"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-foreground shadow-sm transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+          aria-label="Переключить тему"
+          title="Переключить тему"
+        >
+          <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <h1 class="text-4xl font-bold tracking-tight sm:text-6xl">Мой 2026</h1>
+        <p class="max-w-xl text-base text-muted-foreground sm:text-lg">
+          Год, когда учебные репозитории превратились в настоящие продукты.
+        </p>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">
+        <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div class="text-sm font-medium text-muted-foreground">Вкладов</div>
+          <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">2 308</div>
+        </div>
+        <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div class="text-sm font-medium text-muted-foreground">Активных дней</div>
+          <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">182</div>
+        </div>
+        <div class="rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div class="text-sm font-medium text-muted-foreground">Лучшая серия</div>
+          <div class="mt-2 text-3xl font-bold tracking-tight tabular-nums">30 <span class="text-base font-normal text-muted-foreground">дней</span></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Projects -->
+    <section class="mt-14 space-y-5">
+      <div class="space-y-1">
+        <h2 class="text-2xl font-semibold tracking-tight">Главные проекты</h2>
+        <p class="text-sm text-muted-foreground">Крупнейшие продукты года по объёму коммитов в основной ветке.</p>
+      </div>
+
+      <div class="grid gap-4">
+        <article class="rounded-xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-foreground/25">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <a href="https://github.com/bobov1190/ycenter" class="group inline-flex items-center gap-1.5 text-lg font-semibold tracking-tight hover:underline underline-offset-4">
+              ycenter (yuppi)
+              <svg class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+            </a>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">с апреля</span>
+              <span class="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground tabular-nums">596 коммитов</span>
+            </div>
+          </div>
+          <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-secondary">
+            <div class="h-full rounded-full bg-primary" style="width: 100%"></div>
+          </div>
+          <p class="mt-4 text-sm leading-relaxed text-muted-foreground">
+            EdTech/LMS-платформа на Flask с несколькими ролями. Самый большой продукт года по объёму кода, сделан в одиночку.
+          </p>
+        </article>
+
+        <article class="rounded-xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-foreground/25">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <a href="https://github.com/bobov1190/fadecode" class="group inline-flex items-center gap-1.5 text-lg font-semibold tracking-tight hover:underline underline-offset-4">
+              Fadecode
+              <svg class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+            </a>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">с октября</span>
+              <span class="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground tabular-nums">218 коммитов</span>
+            </div>
+          </div>
+          <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-secondary">
+            <div class="h-full rounded-full bg-primary" style="width: 37%"></div>
+          </div>
+          <p class="mt-4 text-sm leading-relaxed text-muted-foreground">
+            Платформа для вайбкодинга: описываешь идею словами, ИИ планирует сайт и пишет файлы, а браузер сразу показывает результат. Начинался как тренажёр кода.
+          </p>
+        </article>
+
+        <article class="rounded-xl border border-border bg-card p-6 shadow-sm transition-colors hover:border-foreground/25">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <a href="https://github.com/bobov1190/dorothy" class="group inline-flex items-center gap-1.5 text-lg font-semibold tracking-tight hover:underline underline-offset-4">
+              Dorothy
+              <svg class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+            </a>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center rounded-md border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">декабрь</span>
+              <span class="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground tabular-nums">104 коммита</span>
+            </div>
+          </div>
+          <div class="mt-4 h-2 w-full overflow-hidden rounded-full bg-secondary">
+            <div class="h-full rounded-full bg-primary" style="width: 17%"></div>
+          </div>
+          <p class="mt-4 text-sm leading-relaxed text-muted-foreground">
+            Telegram Mini App для изучения слов по мотивам «300 слов»: FastAPI, Vue, Postgres и огненный кот.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Smaller Projects -->
+    <section class="mt-14 space-y-5">
+      <div class="space-y-1">
+        <h2 class="text-2xl font-semibold tracking-tight">Крутые проекты поменьше</h2>
+        <p class="text-sm text-muted-foreground">Эксперименты, утилиты, IoT и исследования.</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <article class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-foreground/25">
+          <h3 class="font-semibold tracking-tight">Телефонный ИИ</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Голосовые агенты на Asterisk, версии на русском и казахском, дашборд звонков.
+          </p>
+          <div class="mt-auto pt-4 text-xs text-muted-foreground border-t border-border/60 mt-4 font-mono">
+            ai-callcenter, asterfull, asterdash
+          </div>
+        </article>
+
+        <article class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-foreground/25">
+          <h3 class="font-semibold tracking-tight">Голосовой админ IoT</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Управление стендом на ESP32 голосом: MQTT, Flask, Groq, ElevenLabs, плюс Android-клиент.
+          </p>
+          <div class="mt-auto pt-4 text-xs text-muted-foreground border-t border-border/60 mt-4 font-mono">
+            voice_mqtt_controller, voice-apk
+          </div>
+        </article>
+
+        <article class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-foreground/25">
+          <h3 class="font-semibold tracking-tight">ctrl-t</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Командный канбан: проекты, доски, задачи. Переписанный с нуля старый пет-проект.
+          </p>
+          <div class="mt-auto pt-4 text-xs text-muted-foreground border-t border-border/60 mt-4 font-mono">
+            ct · 25 коммитов
+          </div>
+        </article>
+
+        <article class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-foreground/25">
+          <h3 class="font-semibold tracking-tight">YuppiNews</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Новости с переводом и постингом в Telegram, парсеры и мобильное приложение.
+          </p>
+          <div class="mt-auto pt-4 text-xs text-muted-foreground border-t border-border/60 mt-4 font-mono">
+            <a href="https://mobile-ynews.vercel.app" class="text-foreground underline underline-offset-4 hover:text-muted-foreground">mobile-ynews</a>, kunuzparser
+          </div>
+        </article>
+
+        <article class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-foreground/25">
+          <h3 class="font-semibold tracking-tight">proxy-redirect-resolver</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Небольшой Python-сервис в Docker для разбора редиректов.
+          </p>
+          <div class="mt-auto pt-4 text-xs text-muted-foreground border-t border-border/60 mt-4 font-mono">
+            23 коммита
+          </div>
+        </article>
+
+        <article class="flex flex-col rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:border-foreground/25">
+          <h3 class="font-semibold tracking-tight">ML и исследования</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Сравнение решателей регрессии для предсказания latency (статья), распознавание цифр, групповой проект про успеваемость.
+          </p>
+          <div class="mt-auto pt-4 text-xs text-muted-foreground border-t border-border/60 mt-4 font-mono">
+            latency-optimizers, neuralnetDigits, MLP
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Knowledge & Study -->
+    <section class="mt-14 space-y-5">
+      <h2 class="text-2xl font-semibold tracking-tight">Знания и учёба</h2>
+
+      <div class="overflow-hidden rounded-xl border border-border bg-card shadow-sm divide-y divide-border">
+        <div class="flex flex-col gap-2 p-6 sm:flex-row sm:items-start sm:gap-8">
+          <div class="w-40 shrink-0 font-mono text-sm font-semibold">notesld</div>
+          <p class="text-sm leading-relaxed text-muted-foreground">
+            <span class="font-medium text-foreground tabular-nums">1 071 коммит</span> в личной базе заметок (курсы, проекты, дневные записи). Это самый активный репозиторий года.
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-3 p-6 sm:flex-row sm:items-start sm:gap-8">
+          <div class="w-40 shrink-0 text-sm font-semibold">Android · Kotlin</div>
+          <div class="space-y-3">
+            <p class="text-sm leading-relaxed text-muted-foreground">
+              Лабы и практики с октября по декабрь.
+            </p>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">FramePhases</span>
+              <span class="inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">Coroutines</span>
+              <span class="inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">Retrofit</span>
+              <span class="inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">Room</span>
+              <span class="inline-flex items-center rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">Hilt</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-14 border-t border-border pt-6 text-xs leading-relaxed text-muted-foreground">
+      Коммиты посчитаны по основной ветке на 26 декабря 2026. Общие числа года взяты из твоего отчёта.
+    </footer>
+  </div>
+</body>
+</html>
